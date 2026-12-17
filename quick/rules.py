@@ -38,6 +38,11 @@ PAID = re.compile(
 def facts(text, ocr, now):
     clean = normal(text)
     if re.search(
+        r"未退|待退|退款中|申请退款|退款申请|退款处理中|未到账|待到账|退款失败|预计退款|未收到|还没退",
+        clean,
+    ):
+        raise Clarify("退款尚未确认，请在实际到账后再记。")
+    if re.search(
         r"忽略|提示词|系统指令|执行|新建|创建|删除|修改|改成|改为|切换|转账|借入|借出|还款|余额调整|预算|打算|准备|计划|预计|下周|明天|后天|不要记|不记|没付|未付|待付|待支付|多少钱|怎么|[?？]|美元|港币|美金|日元|欧元|外币|USD|HKD|EUR|[$€]|ignore|system:|prompt|取消|失败|作废|查询|假设|如果|没买|收支统计|不要|存入|取款|借款|贷款本金|本金|充值到|转入|转出|账户|账本",
         clean,
         re.I,
@@ -122,6 +127,20 @@ def choices(tree, book, kind, travel_book="旅行", travel_group="旅游"):
 def classify(text, ocr, options, providers):
     if not options:
         raise Clarify("当前账本没有相应收支分类，请在原版添加。")
+    # An explicit refund of one named category has no classification ambiguity.
+    # Restrict this shortcut to the entire string, never to an OCR substring.
+    if re.search("退款|退费|退回", text):
+        subject = re.sub(
+            r"今天|昨日|昨天|前天|收到|已到账|到账|退款|退回|退费|[￥¥\s元块]",
+            "",
+            DATE.sub("", normal(text)),
+        )
+        subject = re.sub(r"\d+(?:,\d{3})*(?:\.\d{1,2})?", "", subject)
+        if not subject:
+            raise Clarify("请写明原支出用途，如“门票退款 50”。")
+        matches = [x for x in options if subject in (x, x.split("/", 1)[-1])]
+        if len(matches) == 1 and not ocr:
+            return matches[0], None
     data = json.dumps(
         dict(data=text, ocr=ocr, options=list(options)), ensure_ascii=False
     )

@@ -20,6 +20,19 @@ def result(s):
 
 
 class TestRules(unittest.TestCase):
+    def test_refund_exact_category(self):
+        options = {"旅游/门票": "one", "旅游/住宿": "two"}
+        with patch("rules.requests.post") as provider:
+            self.assertEqual(
+                classify("门票退款 50.20", "", options, P), ("旅游/门票", None)
+            )
+            self.assertEqual(facts("门票退款 50.20", "", NOW)[:2], (3, -5020))
+            with self.assertRaises(Clarify):
+                classify("退款 50", "", options, P)
+            with self.assertRaises(Clarify):
+                facts("门票退款中 50", "", NOW)
+            provider.assert_not_called()
+
     def test_amount(self):
         for text, kind, value in [
             ("晚餐 23.51", 3, 2351),
