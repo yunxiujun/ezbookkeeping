@@ -67,6 +67,16 @@
 .ebq-desktop .layout-navbar .navbar-content-container {
     padding-inline: 16px !important;
 }
+.ebq-desktop .layout-navbar .app-top-toolbar {
+    /* Upstream scrolls its icon strip and otherwise clips the tools dropdown. */
+    overflow: visible !important;
+}
+.ebq-desktop .layout-page-content .text-expense {
+    color: #ee4c55 !important;
+}
+.ebq-desktop .layout-page-content .text-income {
+    color: #0aa971 !important;
+}
 .ebq-desktop .layout-navbar .app-logo,
 .ebq-desktop .app-top-toolbar > a {
     display: none !important;
@@ -144,6 +154,7 @@
 }
 .ebq-tools {
     position: absolute;
+    z-index: 1;
     top: calc(100% + 7px);
     width: 164px;
     padding: 6px;

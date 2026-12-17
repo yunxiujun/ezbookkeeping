@@ -1,4 +1,4 @@
-import { createApp, h } from 'vue'
+import { createApp, h, ref } from 'vue'
 import QuickNav from './QuickNav.vue'
 import DesktopMenu from './DesktopMenu.vue'
 import { panels } from './navigation'
@@ -12,6 +12,7 @@ if (window.top === window) {
         nav,
         navigating = false
     let accountList
+    const route = ref(location.hash)
     function selectBookGroup() {
         if (!location.hash.startsWith('#/account/list')) {
             accountList = null
@@ -56,6 +57,8 @@ if (window.top === window) {
                 return
             }
         }
+        // Router pushState does not emit hashchange.
+        route.value = location.hash
         selectBookGroup()
         if (host === bar) return
         const left = document.createElement('div')
@@ -64,7 +67,7 @@ if (window.top === window) {
         right.className = 'ebq-tabs'
         bar.prepend(left)
         bar.parentElement.append(right)
-        menu = createApp(DesktopMenu)
+        menu = createApp({ render: () => h(DesktopMenu, { route: route.value }) })
         nav = createApp({
             render: () => h(QuickNav, { onGo: (id) => location.assign('/quick/#' + id) }),
         })

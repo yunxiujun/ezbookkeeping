@@ -20,7 +20,7 @@
 ```yaml
 services:
   quick:
-    image: yunxiujun/ezbookkeeping-quick:1.1.0
+    image: yunxiujun/ezbookkeeping-quick:1.1.1
     restart: unless-stopped
     depends_on: [ezbookkeeping]
     ports: ["8080:8080"]
