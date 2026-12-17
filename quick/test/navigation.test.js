@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { desktopSection, isPage, tools } from '../navigation.js'
+import { desktopSection, isPage, tools, isWorkspace } from '../navigation.js'
+
+test('only explicit internal entry points or single-day queries can enter the embedded view', () => {
+    for (const [id] of tools) assert.equal(isWorkspace(id), !isPage(id))
+    const day = 'transaction/list?pageType=0&dateType=255&minTime=1&maxTime=86400&accountIds=1'
+    assert.ok(isWorkspace(day) && isWorkspace('account/list'))
+    for (const invalid of ['//example.org', 'login', 'account/list?foo=1', day + '&extra=1'])
+        assert.equal(isWorkspace(invalid), false)
+})
 
 test('secondary pages use the same active entry as the personal sidebar', () => {
     const sections = tools.filter(([id]) => !isPage(id))

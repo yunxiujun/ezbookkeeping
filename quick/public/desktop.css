@@ -66,6 +66,16 @@
 .ebq-desktop.ebq-reduced {
     --ebq-offset: 0px;
 }
+.ebq-desktop.ebq-embedded {
+    --ebq-offset: 0px;
+    --bottom: 0px;
+}
+.ebq-desktop.ebq-embedded .layout-wrapper {
+    padding-top: 0;
+}
+.ebq-desktop.ebq-embedded .layout-wrapper .layout-content-wrapper {
+    min-height: 100dvh;
+}
 .ebq-desktop .layout-wrapper {
     padding-top: var(--head);
     padding-bottom: var(--bottom);
@@ -90,25 +100,6 @@
 }
 .ebq-desktop #ebq-sidebar {
     z-index: 1032;
-}
-.ebq-desktop .ebq-top .ebq-options {
-    width: auto;
-    gap: 7px;
-    padding: 0 12px;
-    background: var(--ebq-soft);
-    font-weight: 500;
-}
-.ebq-desktop .ebq-top .ebq-options:hover,
-.ebq-desktop .ebq-top .ebq-options[aria-expanded='true'] {
-    background: var(--ebq-tint);
-    color: var(--ebq-accent);
-}
-.ebq-desktop .ebq-top .ebq-back {
-    gap: 5px;
-    width: auto;
-    padding-inline: 6px;
-    margin-right: -10px;
-    color: var(--ebq-muted);
 }
 .ebq-desktop .quick-pages button:not(.primary, :hover) {
     color: var(--ebq-ink);
@@ -439,22 +430,6 @@
     }
     .ebq-desktop .layout-wrapper .layout-page-content {
         padding: 10px 10px 20px;
-    }
-    .ebq-desktop .ebq-top .ebq-options {
-        width: 36px;
-        padding: 0;
-        background: transparent;
-    }
-    .ebq-top :is(.ebq-options, .ebq-back) span {
-        display: none;
-    }
-    .ebq-desktop .ebq-top .ebq-back {
-        order: -1;
-        width: 36px;
-        margin: 0 -7px 0 0;
-    }
-    .ebq-desktop .ebq-top .ebq-toggle {
-        order: -2;
     }
     .ebq-desktop .quick-pages button:not(.primary, :hover) {
         color: var(--ebq-muted);

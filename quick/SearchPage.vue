@@ -20,8 +20,8 @@ import Timeline from './Timeline.vue'
 const props = defineProps({ rows: Array, book: Object, books: Array, tags: Array, origin: String })
 const f = defineModel({ required: true })
 const emit = defineEmits(['account', 'detail', 'back'])
-const reverse = ref(false),
-    modal = ref(),
+const order = defineModel('order', { default: 'newest' })
+const modal = ref(),
     input = ref()
 const draft = ref(queryDefaults())
 const within = computed(() => filterRows(props.rows, { from: f.value.from, to: f.value.to }))
@@ -93,7 +93,7 @@ function setPeriod(range) {
 }
 function reset() {
     f.value = queryDefaults()
-    reverse.value = false
+    order.value = 'newest'
     window.scrollTo(0, 0)
 }
 function focus() {
@@ -184,19 +184,31 @@ defineExpose({ focus })
                     {{ label }}
                 </button>
             </div>
-            <button
-                class="sort-toggle"
-                @click="reverse = !reverse"
-                :title="reverse ? '最早在前' : '最新在前'"
-            >
-                共 {{ results.length }} 笔
-                <component :is="reverse ? ArrowUpNarrowWide : ArrowDownWideNarrow" :size="16" />
-            </button>
+            <div class="sort-toggle">
+                <span>共 {{ results.length }} 笔</span>
+                <label>
+                    <component
+                        :is="
+                            ['oldest', 'lowest'].includes(order)
+                                ? ArrowUpNarrowWide
+                                : ArrowDownWideNarrow
+                        "
+                        :size="16"
+                    />
+                    <select aria-label="账单排序" v-model="order">
+                        <option value="newest">时间从新到旧</option>
+                        <option value="oldest">时间从旧到新</option>
+                        <option value="highest">金额从高到低</option>
+                        <option value="lowest">金额从低到高</option>
+                    </select>
+                    <ChevronDown :size="14" />
+                </label>
+            </div>
         </div>
         <Timeline
             :rows="results"
             :show-account="book.id === '*'"
-            :reverse="reverse"
+            :order="order"
             @detail="(t, a) => emit('detail', t, a)"
             @month="setPeriod(bounds($event))"
         />

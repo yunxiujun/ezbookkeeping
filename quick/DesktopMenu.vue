@@ -5,7 +5,7 @@ import { desktopSection, moreTools, routes, isPage } from './navigation'
 import AppFrame from './AppFrame.vue'
 import Glyph from './Glyph.vue'
 
-const props = defineProps({ route: String, hasSide: Boolean })
+const props = defineProps({ route: String, hasSide: Boolean, embedded: Boolean, command: Object })
 const root = document.documentElement
 const origin = new URLSearchParams(location.search).get('from')
 const back = routes.find(([id]) => id === origin) || routes[0]
@@ -48,11 +48,16 @@ function escape(event) {
         close()
 }
 watch(() => props.route, sync, { immediate: true })
+watch(
+    () => props.command,
+    (cmd) => (cmd?.action === 'toggle' ? toggle() : close()),
+)
 watch(folded, (value) => root.classList.toggle('ebq-reduced', value))
 watch(
     open,
     (value, _, onCleanup) => {
         root.classList.toggle('ebq-panel', value)
+        if (props.embedded) parent.postMessage({ type: 'ebq-panel', open: value }, location.origin)
         if (value) {
             // The native navigation and toolbar remain interactive in the drawer.
             const background = document.querySelectorAll(
@@ -76,6 +81,7 @@ onUnmounted(() => {
 </script>
 <template>
     <AppFrame
+        v-if="!embedded"
         v-model:collapsed="folded"
         :active="current.active"
         :title="current.title"

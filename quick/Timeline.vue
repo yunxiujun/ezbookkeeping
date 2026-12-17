@@ -19,8 +19,8 @@ import {
     Coins,
     ChevronDown,
 } from 'lucide-vue-next'
-import { money, monthName, byMonth } from './ledger'
-const props = defineProps({ rows: Array, reverse: Boolean, showAccount: Boolean })
+import { money, monthName, timelineGroups } from './ledger'
+const props = defineProps({ rows: Array, order: String, showAccount: Boolean })
 defineEmits(['detail', 'month'])
 const icons = {
     旅游: Plane,
@@ -37,16 +37,13 @@ const icons = {
     投资与租赁: Coins,
 }
 const limit = ref(80)
-watch(
-    () => props.rows,
-    () => (limit.value = 80),
-)
+watch([() => props.order, () => props.rows[0]?.id, () => props.rows.length], () => (limit.value = 80))
 const list = computed(() => {
     let left = limit.value
     const groups = []
-    for (const g of byMonth(props.rows, props.reverse)) {
+    for (const g of timelineGroups(props.rows, props.order)) {
         if (left <= 0) break
-        const items = (props.reverse ? [...g.items].reverse() : g.items).slice(0, left)
+        const items = g.items.slice(0, left)
         left -= items.length
         groups.push({ ...g, items })
     }
@@ -56,7 +53,7 @@ const list = computed(() => {
 <template>
     <div class="timeline">
         <div v-for="g in list" :key="g.m" class="block monthGroup">
-            <button class="monthTitle" @click="$emit('month', g.m)">
+            <button v-if="g.m" class="monthTitle" @click="$emit('month', g.m)">
                 <strong>{{ monthName(g.m) }}</strong
                 ><span>{{ g.income ? '收 ' + money(g.income) : '' }}　支 {{ money(g.out) }}</span>
             </button>

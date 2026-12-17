@@ -43,6 +43,14 @@ export const moreTools = [
     ['account/list', '管理账户', Wallet, 'asset'],
 ]
 export const isPage = (path) => routes.some(([id]) => id === path)
+// Only the known list pages and the generated single-day transaction query
+// can be loaded from an outer address. Never accept an arbitrary frame URL.
+export function isWorkspace(path) {
+    return (
+        [...original, ...moreTools].some(([id]) => id === path) ||
+        /^transaction\/list\?pageType=0&dateType=255&minTime=\d+&maxTime=\d+&accountIds=\d+$/.test(path)
+    )
+}
 
 export function desktopSection(hash) {
     const group = hash.split('?')[0].split('/')[1]

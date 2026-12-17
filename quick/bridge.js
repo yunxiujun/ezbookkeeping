@@ -2,8 +2,26 @@ import { createApp, h, ref } from 'vue'
 import DesktopMenu from './DesktopMenu.vue'
 import { isPage } from './navigation'
 
-if (window.top === window) {
-    if (window.chrome?.webview && location.hash.startsWith('#/transaction/list?pageType=0&dateType=7'))
+const embedded =
+    window.top !== window &&
+    new URLSearchParams(location.search).get('embed') === '1' &&
+    (() => {
+        try {
+            return (
+                parent === top &&
+                parent.location.origin === location.origin &&
+                parent.location.pathname === '/quick/'
+            )
+        } catch {
+            return false
+        }
+    })()
+if (window.top === window || embedded) {
+    if (
+        !embedded &&
+        window.chrome?.webview &&
+        location.hash.startsWith('#/transaction/list?pageType=0&dateType=7')
+    )
         sessionStorage.setItem('quick-target', 'add')
 
     let host,
@@ -12,6 +30,18 @@ if (window.top === window) {
         navigating = false
     let accountList
     const route = ref(location.hash)
+    const command = ref()
+    if (embedded) {
+        document.documentElement.classList.add('ebq-embedded')
+        window.addEventListener('message', (event) => {
+            if (
+                event.origin === location.origin &&
+                event.source === parent &&
+                event.data?.type === 'ebq-menu'
+            )
+                command.value = event.data
+        })
+    }
     function selectBookGroup() {
         if (!location.hash.startsWith('#/account/list')) {
             accountList = null
@@ -31,6 +61,11 @@ if (window.top === window) {
     }
     function attach() {
         if (navigating) return
+        if (embedded && /^#\/(login|unlock)(?:\?|$)/.test(location.hash)) {
+            navigating = true
+            parent.postMessage({ type: 'ebq-login' }, location.origin)
+            return
+        }
         const bar = document.querySelector('.navbar-content .app-top-toolbar')
         if (host && host !== bar) {
             menu.unmount()
@@ -43,7 +78,7 @@ if (window.top === window) {
         const target =
             sessionStorage.getItem('quick-target') ||
             (location.hash.split('?')[0] === '#/' ? 'home' : '')
-        if (isPage(target)) {
+        if (!embedded && isPage(target)) {
             const blocked = [
                 ...document.querySelectorAll(
                     'dialog[open],.transaction-edit-amount,.v-dialog.v-overlay--active,[role="dialog"]',
@@ -57,6 +92,9 @@ if (window.top === window) {
             }
         }
         // Router pushState does not emit hashchange.
+        if (embedded && (!host || route.value !== location.hash)) {
+            parent.postMessage({ type: 'ebq-section', hash: location.hash }, location.origin)
+        }
         route.value = location.hash
         selectBookGroup()
         if (host === bar) return
@@ -69,6 +107,8 @@ if (window.top === window) {
         menu = createApp({
             render: () =>
                 h(DesktopMenu, {
+                    embedded,
+                    command: command.value,
                     route: route.value,
                     hasSide: !!layout.querySelector('.layout-vertical-nav'),
                 }),

@@ -4,6 +4,7 @@
 !recognize.py
 !nginx.conf
 !start.sh
+!healthcheck.py
 !dist/
 !dist/**
 dist/fonts/MiSans-Regular.ttf

@@ -4,10 +4,10 @@
 
 ## 页面
 
-- `/quick/#home` 显示当前账本的年度收支、分类分布、月历和逐笔流水。点击月份、分类或总额查看对应交易。
+- `/quick/#home` 显示当前账本的年度收支、分类分布、月历和逐笔流水。圆环按分类净额绘制，悬停可看金额与占比，点色块或图例查对应流水。其余分类合并查询，点中心查看全年该类收支的明细。旅行账本展示二级分类。
 - `/quick/#trends` 按日期跨度选择日、周、月或年，点柱形图、星期分布或总额查看对应流水，点大额记录查看详情。日均按所选日历天数计算，未结束的本月或本年截至今天。全部时间按首末笔记录之间的天数计算。
 - `/quick/#breakdown` 显示支出或收入的一级和二级分类、占比和笔数。点箭头可展开子类。退款冲减支出，负额分类仍列出，占比分母仅含正额分类。转账与余额调整排除在收支汇总外。
-- `/quick/#search` 是侧栏和主导航的共同入口，默认全部时间。可搜分类、备注、金额、标签，叠加收支类型、分类多选、标签多选、金额范围和有图或无图条件。同一组内选任一项，不同组之间同时满足。候选分类与标签只取当前账户和所选日期内使用过的项目。点月份看整月。
+- `/quick/#search` 是侧栏和主导航的共同入口，默认全部时间。可搜分类、备注、金额、标签，叠加收支类型、分类多选、标签多选、金额范围和有图或无图条件。同一组内选任一项，不同组之间同时满足。候选分类与标签只取当前账户和所选日期内使用过的项目。时间排序支持最新或最早优先，点月份看整月。选择「今年 → 支出 → 金额从高到低」可按全年单笔金额排名。两种金额排序均在分页前跨月完成，退款排在普通交易之后，同额时最新在前。
 - 日期面板支持全部时间、今天、昨天、近 7 天、近 30 天、本月、上月、今年、去年。点一天再确定即可查看单日，选两天可跨月跨年，包含首尾两天。手机上从底部打开面板。
 - `/quick/#accounts` 只显示可用人民币账户与收支，不展示资产分组。点账户进入流水，“管理账户”保留原版编辑入口。主页、图表和搜索可选择单一或全部账户。浏览范围不改变快速添加的记账账户。
 - `/quick/#add` 输入框左上方选择账本，旁边切换图片处理方式，按账号在本机记住选择。按 Enter 发起单笔记账，Shift+Enter 换行。发送后可直接输入下一笔，切换选项不会影响已发任务。支持拖放、粘贴、相册和拍照。图片限 JPG、PNG、WebP、GIF，每张最多 10 MiB、3200 万像素。
@@ -16,30 +16,46 @@
 - “仅作附件”允许一次附 1 至 3 张图片，必须填写用途和金额，服务端跳过 OCR。旧版未传模式的请求保留原规则。
 - 点击主页、搜索、最近记账中的流水或成功回执可查看、编辑或删除单笔。桌面悬停流水可直接操作。普通收支可调整金额、日期时间、账本、分类、标签和备注。转账和余额调整的金额及账户请用手动记账。删除需要确认。修改前按 ID 重新获取交易，比对字段和附件，发现变化停止。写入后核对同一 ID，不自动重发。
 - `/desktop` 的分类、周期、设置和手动记账与搜索共用顶栏和侧栏。右上角“更多设置”可进入标签、模板、用户信息等页面，“视图与筛选”可切换交易视图和月份。手机点右上角调节图标打开这些菜单。电脑在当前标签页内记住侧栏折叠状态。
-- 个人版和原版共用 `AppFrame.vue`。升级原版后应复查登录、解锁、侧栏高亮、右侧菜单、交易编辑与返回，特别是原版布局、工具栏、表格和对话框的选择器。
+- 个人版保留 `AppFrame.vue`，只在右侧的同源窗口加载官方页面。连续切换分类、周期、设置、手动记账时复用官方路由，返回搜索保留条件、排序和滚动位置。打开原版弹窗后需先完成或关闭，再切换页面。升级原版后应复查登录、解锁、侧栏高亮、右侧菜单、交易编辑与返回，特别是原版布局、工具栏、表格和对话框的选择器。
 
 从官方版升级后，浏览器可能直接使用以前缓存的首页。如果仍停在旧首页，首次请直接访问 `/quick/#home` 或在原版首页强制刷新一次。1.0.2 登录后会在后台重新请求旧的两个入口，保留登录信息和账本偏好。网关会为原版桌面页返回包含导航脚本的完整 HTML。
 
 ## 部署结构
 
-保留原有数据库和官方应用服务。官方服务在 Compose 内的名称应为 `ezbookkeeping`，端口 8080。将原应用的宿主机端口映射移至 quick 服务，外部地址和官方 root_url 维持不变。quick 的 nginx 反向代理原网页、API、MCP 和附件。新增服务的本机进程只监听回环地址。建议在可信网络中使用，公网接入应先配置 HTTPS 等访问保护。
+1.4.0 将官方 2.2.0 程序、网页、许可证和快捷服务放进同一个应用镜像，另一个容器仍运行现有 PostgreSQL。应用内 nginx 监听 8080，通过回环地址代理官方程序的 8090 和快捷记账的 8091。对外端口、登录、API、MCP 和附件地址不变。任一主进程退出，容器退出并交给重启策略恢复。
+
+从三服务升级时，保留原项目名、完整 database 段、ezbookkeeping 的全部环境变量与附件挂载、原顶层回执卷。将 quick 的端口和挂载并入 ezbookkeeping，替换镜像，设置 `QUICK_MODE=combined`，删除 quick 服务定义。下面仅展示合并后的应用段示意，路径、环境文件和宿主端口以原配置为准。
 
 ```yaml
 services:
-  quick:
+  ezbookkeeping:
     image: yunxiujun/ezbookkeeping-quick:latest
+    platform: linux/amd64
     restart: unless-stopped
-    depends_on: [ezbookkeeping]
+    depends_on:
+      database:
+        condition: service_healthy
+    env_file: ./existing-backend.env
+    environment:
+      QUICK_MODE: combined
     ports: ["8080:8080"]
     volumes:
+      - ./storage:/ezbookkeeping/storage
       - quick-receipts:/state
       - ./providers.private.json:/run/quick/providers.json:ro
-      - ./MiSans-Regular.ttf:/app/quick/fonts/MiSans-Regular.ttf:ro
+    healthcheck:
+      test: [CMD, python, /app/healthcheck.py]
+      interval: 30s
+      timeout: 8s
+      retries: 3
+      start_period: 15s
 volumes:
   quick-receipts: {}
 ```
 
-按需挂载已获授权的 MiSans 字体。Inter Latin 随包附带许可。可将可公开展示的本地图标目录只读挂载至 `/app/quick/icons`，仅放置图标和通用封面，不要放个人资料、凭据或票据。仅将通用构建产物放入镜像，模型配置单独挂载。提供方按 JSON 数组顺序调用，使用 OpenAI 兼容的 chat/completions、JSON 输出和非思考模式。重启 quick 服务后读取新配置。请将文件权限限定给运维人员与服务进程。
+首次切换先确保没有待提交任务，停止旧 quick 释放端口，使用相同项目重新部署并拉取镜像，保留所有卷。只移除退出的旧 quick 容器。原三服务配置未指定 QUICK_MODE 时继续以网关模式代理 ezbookkeeping:8080。合并模式缺少 PostgreSQL、签名或站点必要配置会停止启动，避免误建空账本。健康检查核对服务和模型配置是否可读取，模型可用性需单独验证。
+
+按需挂载已获授权的 MiSans 字体。Inter Latin 随包附带许可。可将可公开展示的本地图标目录只读挂载至 `/app/quick/icons`，仅放置图标和通用封面，不要放个人资料、凭据或票据。仅将通用构建产物放入镜像，模型配置单独挂载。提供方按 JSON 数组顺序调用，使用 OpenAI 兼容的 chat/completions、JSON 输出和非思考模式。重启应用服务后读取新配置。请将文件权限限定给运维人员与服务进程。
 
 ```json
 [
@@ -71,4 +87,4 @@ docker buildx build --platform linux/amd64 --provenance=false --sbom=false --loa
 
 Android 使用系统 WebView，在 Windows 用 JDK 17、Android SDK Platform 35、Build Tools 36.0.0 构建。先设置 ANDROID_HOME，再执行 `python android/build.py http://127.0.0.1:8080 quick.apk`，将示例地址替换成手机可达的固定 IPv4 地址和端口。签名保存在本机 LOCALAPPDATA 下的 EBK-Quick-Signing，请妥善保管以便后续覆盖安装。
 
-保留 origin/main 为上游镜像，个人分支为 personal/quick-entry。升级时先 fetch upstream --tags，在个人分支新建测试分支，合并目标稳定标签，联测对应版本官方容器的登录、解锁、顶栏、账户、流水、附件、MCP 和快速记账。测试通过后合入个人分支，分别更新 Compose 引用的官方与 quick 版本。上游的 Dockerfile 仍只会构建官方部分。无需向上游发 PR。
+保留 origin/main 为上游镜像，个人分支为 personal/quick-entry。升级时先 fetch upstream --tags，在个人分支新建测试分支，合并目标稳定标签，联测对应版本官方容器的登录、解锁、顶栏、账户、流水、附件、MCP 和快速记账。测试通过后合入个人分支，同步更新 quick/Dockerfile 的官方基础镜像和合并镜像版本，发布版本标签及 latest 并核对摘要。上游的 Dockerfile 仍只会构建官方部分。无需向上游发 PR。

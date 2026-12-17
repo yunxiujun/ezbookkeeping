@@ -360,3 +360,40 @@
         }
     }
 }
+.ebq-frame .ebq-top .ebq-options {
+    width: auto;
+    gap: 7px;
+    padding: 0 12px;
+    background: var(--ebq-soft, #f3f6fa);
+    font-weight: 500;
+}
+.ebq-frame .ebq-top .ebq-options:hover,
+.ebq-frame .ebq-top .ebq-options[aria-expanded='true'] {
+    background: var(--ebq-tint);
+    color: var(--ebq-accent);
+}
+.ebq-frame .ebq-top .ebq-back {
+    gap: 5px;
+    width: auto;
+    padding-inline: 6px;
+    margin-right: -10px;
+    color: var(--ebq-muted);
+}
+@media (max-width: 720px) {
+    .ebq-frame .ebq-top .ebq-options {
+        width: 36px;
+        padding: 0;
+        background: transparent;
+    }
+    .ebq-top :is(.ebq-options, .ebq-back) span {
+        display: none;
+    }
+    .ebq-frame .ebq-top .ebq-back {
+        order: -1;
+        width: 36px;
+        margin: 0 -7px 0 0;
+    }
+    .ebq-frame .ebq-top .ebq-toggle {
+        order: -2;
+    }
+}

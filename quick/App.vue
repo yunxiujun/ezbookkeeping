@@ -8,12 +8,16 @@ import {
     Receipt,
     HandCoins,
     PiggyBank,
+    SlidersHorizontal,
+    ArrowLeft,
 } from 'lucide-vue-next'
 import { currentToken, api, date, summary, money } from './ledger'
 import { desktopEntry, refreshLegacyEntries } from './entry'
+import Distribution from './Distribution.vue'
 import Timeline from './Timeline.vue'
 import Composer from './Composer.vue'
-import { routes, isPage, insights } from './navigation'
+import { routes, isPage, insights, isWorkspace, desktopSection } from './navigation'
+import NativeWorkspace from './NativeWorkspace.vue'
 import { queryDefaults, scopedRows, bounds, allAccount } from './explore'
 import SearchPage from './SearchPage.vue'
 import Insights from './Insights.vue'
@@ -52,6 +56,12 @@ const browseBook = computed(() =>
     browseId.value === '*' ? allAccount : books.value.find((b) => b.id === browseId.value) || book.value,
 )
 const f = ref(queryDefaults())
+const order = ref('newest')
+const workspace = ref()
+const section = ref(null)
+const returnPage = ref('home')
+const embedded = computed(() => isWorkspace(page.value))
+let returnScroll = 0
 const search = ref()
 const origin = ref('')
 const chartRange = ref(bounds(String(year.value)))
@@ -67,7 +77,7 @@ function openSearch(filters = {}, account = browseBook.value.id) {
     go('search')
 }
 function navigate(id) {
-    origin.value = ''
+    if (isPage(id) && !embedded.value) origin.value = ''
     if (isPage(id)) go(id)
     else routeOriginal(id)
 }
@@ -77,21 +87,36 @@ function showChart(id) {
     go(id)
 }
 function setPage() {
+    // WebView shortcuts and browser Back can also change the outer fragment.
+    if (workspace.value?.editing()) {
+        history.replaceState(history.state, '', '#' + page.value)
+        notify('请先完成或关闭当前对话框')
+        return
+    }
     const id = location.hash.slice(1)
-    page.value = isPage(id) ? id : 'home'
+    const next = isPage(id) || isWorkspace(id) ? id : 'home'
+    const leaving = embedded.value && isPage(next)
+    if (!embedded.value && isWorkspace(next)) {
+        returnPage.value = page.value
+        returnScroll = window.scrollY
+    }
+    page.value = next
+    section.value = embedded.value ? desktopSection('#/' + next) : null
     if (innerWidth <= 1000) collapsed.value = false
-    document.title = pageTitle(page.value) + ' · 快捷记账'
-    window.scrollTo(0, 0)
+    document.title = (section.value?.title || pageTitle(page.value)) + ' · 快捷记账'
+    nextTick(() => window.scrollTo(0, leaving && returnPage.value === next ? returnScroll : 0))
+    if (leaving) void load()
     if (page.value === 'search' && innerWidth > 720) nextTick(() => search.value?.focus())
 }
 window.addEventListener('hashchange', setPage)
 function go(p) {
+    if (workspace.value?.editing()) return notify('请先完成或关闭当前对话框')
     if (page.value === p && p === 'add') composer.value?.focus()
+    if (page.value === p && embedded.value) workspace.value?.reset()
     location.hash = p
-    setPage()
 }
 function login() {
-    sessionStorage.setItem('quick-target', page.value)
+    sessionStorage.setItem('quick-target', embedded.value ? returnPage.value : page.value)
     location.replace(desktopEntry)
 }
 function retry() {
@@ -115,9 +140,7 @@ function drill(key, category) {
     openSearch({ ...bounds(key), ...(category ? { cats: [category], kind: String(kind.value) } : {}) })
 }
 function routeOriginal(p) {
-    sessionStorage.removeItem('quick-target')
-    const group = p === 'account/list' || book.value?.category === 4 ? '&group=virtual' : ''
-    location.href = '/desktop?quick=2&from=' + page.value + group + '#/' + p
+    if (isWorkspace(p)) go(p)
 }
 let serial = 0
 async function load() {
@@ -184,7 +207,8 @@ async function load() {
     }
 }
 function handleStorage(e) {
-    if (!e.key || e.key === 'ebk_user_token' || e.key === 'ebk_app_settings') location.reload()
+    if (!e.key || e.key === 'ebk_user_token' || (e.key === 'ebk_app_settings' && !currentToken()))
+        location.reload()
 }
 onMounted(async () => {
     setPage()
@@ -228,33 +252,6 @@ const months = computed(() =>
 const peak = computed(() =>
     Math.max(1, ...months.value.flatMap((x) => [Math.abs(x.out), Math.abs(x.income)])),
 )
-const colors = ['#ff6741', '#ffa637', '#27bc8a', '#89d569', '#468bff', '#9265d7']
-const distribution = computed(() => {
-    const map = new Map()
-    for (const t of annual.value.filter((t) => t.type === kind.value)) {
-        const id = browseBook.value?.name === '旅行' ? t.categoryId : t.parentId
-        const item = map.get(id) || {
-            id,
-            name: browseBook.value?.name === '旅行' ? t.category : t.parent,
-            value: 0,
-        }
-        item.value += t.sourceAmount
-        map.set(id, item)
-    }
-    const sorted = [...map.values()].filter((v) => v.value > 0).sort((a, b) => b.value - a.value)
-    if (sorted.length > 5)
-        sorted.push({ name: '其余分类', value: sorted.splice(5).reduce((a, b) => a + b.value, 0) })
-    const total = sorted.reduce((a, b) => a + b.value, 0)
-    let acc = 0
-    const stops = sorted.map((x, i) => {
-        x.color = colors[i]
-        x.pct = (x.value * 100) / total
-        const start = acc
-        acc += x.pct
-        return x.color + ' ' + start + '% ' + acc + '%'
-    })
-    return { sorted, total, fill: stops.length ? 'conic-gradient(' + stops.join(',') + ')' : '#e8edf3' }
-})
 let toastTimer
 function notify(text) {
     clearTimeout(toastTimer)
@@ -305,8 +302,14 @@ function originalDay(t) {
         <button class="link" @click="login">登录 / 解锁</button>
     </div>
     <div v-if="busy && !ready" class="blank">正在读取账本…</div>
-    <div v-if="ready" :class="['app', page, { collapsed }]">
-        <AppFrame v-model:collapsed="collapsed" :active="page" :user="user" @go="navigate">
+    <div v-if="ready" :class="['app', embedded ? 'native-page' : page, { collapsed }]">
+        <AppFrame
+            v-model:collapsed="collapsed"
+            :active="section?.active || page"
+            :user="user"
+            @go="navigate"
+            @toggle="workspace?.close()"
+        >
             <template #title>
                 <BookPicker
                     v-if="page === 'home'"
@@ -315,12 +318,40 @@ function originalDay(t) {
                     @choose="explore"
                 />
                 <strong v-else-if="page === 'add'" class="title">快速记账</strong>
-                <strong v-else class="ebq-heading">{{ page === 'search' ? '搜索账单' : pageTitle(page) }}</strong>
+                <strong v-else class="ebq-heading">{{
+                    section?.title || (page === 'search' ? '搜索账单' : pageTitle(page))
+                }}</strong>
             </template>
-            <button @click="load" title="刷新账单" aria-label="刷新账单">
+            <template v-if="embedded">
+                <button
+                    class="ebq-back"
+                    :aria-label="'返回' + pageTitle(returnPage)"
+                    @click="go(returnPage)"
+                >
+                    <ArrowLeft :size="18" /><span>返回{{ pageTitle(returnPage) }}</span>
+                </button>
+                <button
+                    class="ebq-options"
+                    :aria-label="section.context"
+                    :aria-expanded="workspace?.open"
+                    @click="workspace?.toggle()"
+                >
+                    <SlidersHorizontal :size="17" /><span>{{ section.context }}</span>
+                </button>
+            </template>
+            <button v-else @click="load" title="刷新账单" aria-label="刷新账单">
                 <RefreshCw :size="18" :class="{ spin: busy }" />
             </button>
         </AppFrame>
+        <NativeWorkspace
+            v-if="embedded"
+            ref="workspace"
+            :route="page"
+            :title="section.title"
+            @section="section = $event"
+            @login="login"
+            @home="go('home')"
+        />
         <main v-if="page === 'home'" class="dashboard">
             <div class="left">
                 <div class="totals">
@@ -370,43 +401,13 @@ function originalDay(t) {
                         </button>
                     </div>
                 </section>
-                <section class="block distribution">
-                    <button
-                        class="ring"
-                        aria-label="查看分类分析"
-                        @click="showChart('breakdown')"
-                        :style="{ background: distribution.fill }"
-                    >
-                        <div>
-                            <small>{{ kind === 3 ? '支出' : '收入' }}分布</small
-                            ><b>{{ money(distribution.total) }}</b>
-                        </div>
-                    </button>
-                    <div class="legend">
-                        <small>{{ distribution.sorted.length ? '前 5 项' : '暂无记录' }}</small>
-                        <button
-                            v-for="d in distribution.sorted"
-                            :key="d.name"
-                            @click="d.id ? drill(String(year), d.id) : showChart('breakdown')"
-                        >
-                            <i :style="{ background: d.color }"></i><span>{{ d.name }}</span
-                            ><b>{{ money(d.value) }}</b
-                            ><small>{{ d.pct.toFixed(1) }}%</small>
-                        </button>
-                    </div>
-                    <div class="toggle">
-                        <button
-                            v-for="[k, s] in [
-                                [3, '支出'],
-                                [2, '收入'],
-                            ]"
-                            :class="{ on: kind === k }"
-                            @click="kind = k"
-                        >
-                            {{ s }}
-                        </button>
-                    </div>
-                </section>
+                <Distribution
+                    v-model:kind="kind"
+                    :rows="annual"
+                    :level="browseBook.name === '旅行' ? 'leaf' : 'group'"
+                    @analysis="showChart('breakdown')"
+                    @drill="(cats) => openSearch({ ...bounds(String(year)), kind: String(kind), cats })"
+                />
             </div>
             <div class="right">
                 <section class="block calendar">
@@ -435,9 +436,11 @@ function originalDay(t) {
             </div>
         </main>
         <SearchPage
-            v-if="page === 'search'"
+            v-show="page === 'search'"
+            v-if="page === 'search' || (embedded && returnPage === 'search')"
             ref="search"
             v-model="f"
+            v-model:order="order"
             :book="browseBook"
             :books="books"
             :rows="rows"

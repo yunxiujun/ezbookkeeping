@@ -54,6 +54,19 @@ export function byMonth(rows, reverse = false) {
     const list = Array.from(map, ([m, items]) => ({ m, items, ...summary(items) }))
     return reverse ? list.reverse() : list
 }
+// Input is newest first. Sort the entire filtered range before the timeline paginates it.
+export function timelineGroups(rows, order) {
+    if (order === 'highest' || order === 'lowest') {
+        const sign = order === 'highest' ? -1 : 1
+        const refund = (t) => Number(t.type === 3 && t.sourceAmount < 0)
+        const items = [...rows].sort(
+            (a, b) =>
+                refund(a) - refund(b) || sign * (Math.abs(a.sourceAmount) - Math.abs(b.sourceAmount)),
+        )
+        return items.length ? [{ m: '', items }] : []
+    }
+    return byMonth(order === 'oldest' ? [...rows].reverse() : rows)
+}
 export function currentToken() {
     const token = localStorage.ebk_user_token
     if (!token) return null

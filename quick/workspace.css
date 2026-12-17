@@ -235,9 +235,36 @@
     font-weight: 600;
 }
 .sort-toggle {
+    display: flex;
+    align-items: center;
+    gap: 15px;
     font-size: 13px;
     color: #566984;
     min-height: 35px;
+}
+.sort-toggle label {
+    position: relative;
+    display: flex;
+    align-items: center;
+    border-radius: 9px;
+    color: var(--accent);
+    background: white;
+}
+.sort-toggle svg { position: absolute; pointer-events: none; left: 9px }
+.sort-toggle svg:last-child { left: auto; right: 6px }
+.sort-toggle select {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    padding: 9px 24px 9px 30px;
+    font: inherit;
+    font-weight: 500;
+    cursor: pointer;
+}
+@media (max-width: 424px) {
+    .list-heading { flex-wrap: wrap; row-gap: 4px }
+    .list-heading .sort-toggle { width: 100%; justify-content: space-between; padding-inline: 8px }
 }
 .no-results-reset,
 .all-entries {
