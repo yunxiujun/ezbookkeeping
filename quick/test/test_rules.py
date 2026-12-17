@@ -20,6 +20,19 @@ def result(s):
 
 
 class TestRules(unittest.TestCase):
+    def test_explicit_image_modes_and_old_clients(self):
+        with patch.object(server, "read_receipt", return_value="票据") as read:
+            self.assertEqual(server.receipt_text([b"x"], "识图 午餐 26", "attach"), "")
+            self.assertEqual(server.receipt_text([b"x"], "", "attach"), "")
+            self.assertEqual(server.receipt_text([b"x"], "午餐 26", None), "")
+            self.assertEqual(server.receipt_text([], "午餐 26", "scan"), "")
+            with self.assertRaises(Clarify):
+                server.receipt_text([b"x", b"y"], "", "scan")
+            read.assert_not_called()
+            self.assertEqual(server.receipt_text([b"x"], "午餐 26", "scan"), "票据")
+            read.assert_called_once_with(b"x")
+            self.assertEqual(server.receipt_text([b"x"], "", None), "票据")
+
     def test_refund_exact_category(self):
         options = {"旅游/门票": "one", "旅游/住宿": "two"}
         with patch("rules.requests.post") as provider:

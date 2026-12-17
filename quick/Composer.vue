@@ -9,21 +9,36 @@ import {
     ReceiptText,
     Paperclip,
     AlertCircle,
-    NotebookTabs,
+    Camera,
+    ScanText,
     ChevronRight,
 } from 'lucide-vue-next'
 import { uuid, encode, fetchLocal, money } from './ledger'
-const props = defineProps({ book: Object, active: Boolean, scope: String, recent: Array })
-const emit = defineEmits(['update', 'detail', 'book', 'search'])
+import BookPicker from './BookPicker.vue'
+const props = defineProps({ book: Object, books: Array, active: Boolean, scope: String, recent: Array })
+const emit = defineEmits(['update', 'detail', 'book', 'search', 'receipt'])
 const messages = ref([]),
     draft = ref(''),
     files = ref([]),
     input = ref(),
     picker = ref(),
+    camera = ref(),
     thread = ref(),
     warning = ref(''),
     dragging = ref(false)
 const queueKey = props.scope + ':jobs'
+const imageKey = props.scope + ':image-mode'
+const mode = ref(localStorage.getItem(imageKey) === 'attach' ? 'attach' : 'scan')
+const needsText = ref(false)
+function chooseMode(value) {
+    mode.value = value
+    localStorage.setItem(imageKey, value)
+    needsText.value = false
+    focus()
+}
+watch(draft, () => {
+    needsText.value = false
+})
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const preview = (f) => ({ file: f, url: URL.createObjectURL(f) })
 const save = () =>
@@ -74,6 +89,7 @@ function attach(list) {
         files.value.push(preview(f))
     }
     if (picker.value) picker.value.value = ''
+    if (camera.value) camera.value.value = ''
     focus()
 }
 function paste(e) {
@@ -85,6 +101,7 @@ function remove(i) {
     URL.revokeObjectURL(files.value[i].url)
     files.value.splice(i, 1)
     warning.value = ''
+    needsText.value = false
 }
 function finish(msg, data) {
     Object.assign(msg, data)
@@ -121,11 +138,18 @@ async function poll(msg) {
 async function submit() {
     const text = draft.value.trim()
     if ((!text && !files.value.length) || !props.book || warning.value) return
+    if (mode.value === 'scan' && files.value.length > 1) return
+    if (files.value.length && mode.value === 'attach' && !/\d/.test(text)) {
+        needsText.value = true
+        focus()
+        return
+    }
     const msg = reactive({
         id: uuid(),
         state: 'busy',
         book: props.book.id,
         name: props.book.name,
+        imageMode: mode.value,
         text,
         files: files.value,
     })
@@ -140,6 +164,7 @@ async function submit() {
         body = JSON.stringify({
             text,
             book: msg.book,
+            imageMode: msg.imageMode,
             files: await Promise.all(msg.files.map((p) => encode(p.file))),
         })
     } catch {
@@ -188,21 +213,34 @@ function enter(e) {
         submit()
     }
 }
-defineExpose({ focus })
+function syncReceipt(id, action, row, account) {
+    const m = messages.value.find((x) => x.transaction === id)
+    if (!m) return
+    m.deleted = action === 'deleted'
+    if (!m.deleted && row)
+        Object.assign(m, {
+            amount: row.sourceAmount,
+            category: row.category,
+            name: account?.name || m.name,
+            edited: true,
+        })
+}
+defineExpose({ focus, syncReceipt })
 </script>
 <template>
-    <div
-        class="composer"
-        @dragover.prevent="dragging = true"
-        @drop.prevent="drop"
-        @paste="paste"
-    >
+    <div class="composer" @dragover.prevent="dragging = true" @drop.prevent="drop" @paste="paste">
         <div v-if="dragging" class="drop" @dragleave="dragging = false">松开添加票据</div>
         <div class="thread" ref="thread">
             <div v-if="!messages.length" class="intro">
                 <span class="paper"><ReceiptText :size="34" /></span>
                 <h2>记一笔</h2>
-                <p>输入用途和金额，或直接发一张票据</p>
+                <p>
+                    {{
+                        mode === 'scan'
+                            ? '输入用途和金额，或直接发一张票据'
+                            : '输入用途和金额，图片仅随账保存'
+                    }}
+                </p>
                 <div v-if="recent.length" class="recent">
                     <button class="recentTitle" @click="emit('search')">
                         最近记账 <ChevronRight :size="14" />
@@ -238,15 +276,21 @@ defineExpose({ focus })
                     /></span>
                     <div>
                         <small>{{ m.name }} <template v-if="m.provider"> · 备用 AI</template></small>
-                        <div v-if="m.state === 'done'" class="saved">
-                            已记入 {{ m.category }}　<b
+                        <div v-if="m.deleted" class="saved">这笔交易已删除</div>
+                        <button
+                            v-else-if="m.state === 'done'"
+                            class="saved"
+                            @click="emit('receipt', m.transaction)"
+                        >
+                            {{ m.edited ? '已修改' : '已记入' }} {{ m.category }}　<b
                                 :class="m.kind === 2 || m.amount < 0 ? 'in' : 'out'"
                                 >{{ m.kind === 2 ? '收入' : m.amount < 0 ? '退款' : '支出' }} ¥{{
                                     money(Math.abs(m.amount))
                                 }}</b
                             >
                             <small v-if="m.pictures"><Paperclip :size="13" />{{ m.pictures }} 张</small>
-                        </div>
+                            <ChevronRight :size="14" />
+                        </button>
                         <div v-else-if="m.state === 'busy'">正在识别…</div>
                         <div v-else-if="m.state === 'posting'">正在核对交易…</div>
                         <div v-else>
@@ -254,11 +298,7 @@ defineExpose({ focus })
                             <button v-if="m.state === 'failed'" class="link" @click="correct(m)">
                                 补充重发
                             </button>
-                            <button
-                                v-else-if="m.state === 'offline'"
-                                class="link"
-                                @click="retry(m)"
-                            >
+                            <button v-else-if="m.state === 'offline'" class="link" @click="retry(m)">
                                 重新查询
                             </button>
                             <button v-else class="link" @click="emit('search')">查账</button>
@@ -272,6 +312,17 @@ defineExpose({ focus })
                 {{ warning }} <X :size="14" />
             </button>
             <div class="box">
+                <div class="write-options">
+                    <BookPicker :books="books" :book="book" above @choose="emit('book', $event)" />
+                    <div class="image-options" role="group" aria-label="图片处理">
+                        <button :aria-pressed="mode === 'scan'" @click="chooseMode('scan')">
+                            <ScanText :size="14" />识别图片
+                        </button>
+                        <button :aria-pressed="mode === 'attach'" @click="chooseMode('attach')">
+                            <Paperclip :size="14" />仅作附件
+                        </button>
+                    </div>
+                </div>
                 <div v-if="files.length" class="photos">
                     <span v-for="(p, i) in files" :key="p.url"
                         ><img :src="p.url" alt="附件" /><button @click="remove(i)" aria-label="移除附件">
@@ -296,14 +347,29 @@ defineExpose({ focus })
                         accept="image/png,image/jpeg,image/gif,image/webp"
                         @change="attach($event.target.files)"
                     />
+                    <input
+                        hidden
+                        ref="camera"
+                        type="file"
+                        accept="image/*"
+                        capture="environment"
+                        @change="attach($event.target.files)"
+                    />
+                    <button class="attach photo-capture" aria-label="拍照" @click="camera.click()">
+                        <Camera :size="21" />拍照
+                    </button>
                     <button class="attach" aria-label="添加图片" @click="picker.click()">
-                        <ImagePlus :size="22" />
+                        <ImagePlus :size="22" /><span class="mobileHint">相册</span>
                     </button>
                     <small class="hint">拖入或粘贴图片 · Enter 发送</small>
-                    <small class="mobileHint">添加图片</small>
                     <button
                         class="send"
-                        :disabled="(!draft.trim() && !files.length) || !book || !!warning"
+                        :disabled="
+                            (!draft.trim() && !files.length) ||
+                            !book ||
+                            !!warning ||
+                            (mode === 'scan' && files.length > 1)
+                        "
                         @click="submit"
                         aria-label="发送"
                     >
@@ -311,10 +377,20 @@ defineExpose({ focus })
                     </button>
                 </div>
             </div>
-            <small class="fine"
-                ><NotebookTabs :size="13" /> {{ book?.name }} ·
-                {{
-                    files.length ? '图片随账保存，有金额时仅作附件' : '发送后自动记账，可继续输入下一笔'
+            <small
+                class="fine"
+                :class="{ danger: (needsText && files.length) || (mode === 'scan' && files.length > 1) }"
+                aria-live="polite"
+                >{{
+                    mode === 'scan' && files.length > 1
+                        ? '一次识别一张票据。多张图片请选“仅作附件”并填写总金额。'
+                        : needsText && files.length
+                          ? '仅作附件时，请填写用途和金额'
+                          : files.length
+                            ? mode === 'scan'
+                                ? '识别票据并保存原图，填写的金额优先'
+                                : '不识别图片，请填写用途和金额'
+                            : '发送后自动记账，可继续输入下一笔'
                 }}</small
             >
         </div>

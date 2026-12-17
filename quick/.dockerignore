@@ -6,4 +6,5 @@
 !dist/
 !dist/**
 dist/fonts/MiSans-Regular.ttf
+dist/icons/
 !requirements.txt

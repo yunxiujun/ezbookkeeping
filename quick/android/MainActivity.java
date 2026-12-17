@@ -2,6 +2,9 @@ package app.ebk.fastentry;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.ClipData;
+import android.provider.MediaStore;
+import java.io.IOException;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
@@ -17,6 +20,9 @@ public final class MainActivity extends Activity {
     private WebView web;
     private Button retry;
     private ValueCallback<Uri[]> pending;
+    private Uri capture;
+    private static final int CAMERA = 8, PHOTOS = 7;
+    private static final int GRANTS = Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
 
     private boolean trusted(Uri url) {
         return ORIGIN.getScheme().equals(url.getScheme()) && ORIGIN.getAuthority().equals(url.getAuthority());
@@ -24,6 +30,7 @@ public final class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        CaptureProvider.clean(this);
         FrameLayout frame = new FrameLayout(this);
         frame.setBackgroundColor(Color.WHITE);
         if (Build.VERSION.SDK_INT >= 30) {
@@ -76,11 +83,24 @@ public final class MainActivity extends Activity {
         web.setWebChromeClient(new WebChromeClient(){
             @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams params){
                 if (v.getUrl()==null || !trusted(Uri.parse(v.getUrl()))) return false;
-                if(pending!=null)pending.onReceiveValue(null);
+                if (pending != null) { cb.onReceiveValue(null); return true; }
                 pending=cb;
+                if (params.isCaptureEnabled() && v.getUrl().startsWith(Site.ORIGIN + "/quick/")) {
+                    try {
+                        capture = CaptureProvider.create(MainActivity.this);
+                        Intent camera = new Intent(MediaStore.ACTION_IMAGE_CAPTURE)
+                                .putExtra(MediaStore.EXTRA_OUTPUT, capture).addFlags(GRANTS);
+                        camera.setClipData(ClipData.newRawUri("receipt", capture));
+                        startActivityForResult(camera, CAMERA);
+                    } catch (IOException | RuntimeException ex) {
+                        finishCamera(false);
+                        Toast.makeText(MainActivity.this, "无法打开相机，请从相册添加", Toast.LENGTH_SHORT).show();
+                    }
+                    return true;
+                }
                 Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*")
                         .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);
-                try { startActivityForResult(pick,7); }
+                try { startActivityForResult(pick,PHOTOS); }
                 catch(Exception e){pending.onReceiveValue(null);pending=null;}
                 return true;
             }
@@ -99,12 +119,28 @@ public final class MainActivity extends Activity {
         String u=web.getUrl();
         if(u!=null && u.startsWith(Site.ORIGIN+"/quick/"))
             web.evaluateJavascript("location.hash='add';document.querySelector('textarea')?.focus()",null);
-        else if(u==null || !u.contains("/desktop")) web.loadUrl(START);
+        else if(u!=null && u.startsWith(Site.ORIGIN+"/desktop"))
+            web.evaluateJavascript("(()=>{if(document.querySelector('.v-dialog.v-overlay--active,.transaction-edit-amount'))return;if(document.querySelector('.quick-pages'))location.assign('/quick/#add');else sessionStorage.setItem('quick-target','add')})()",null);
+        else web.loadUrl(START);
+    }
+
+    private void finishCamera(boolean ok) {
+        Uri photo = capture;
+        capture = null;
+        if (photo != null) {
+            revokeUriPermission(photo, GRANTS);
+            java.io.File file = CaptureProvider.file(this, photo);
+            if (!ok || file.length() == 0) { file.delete(); photo = null; }
+        }
+        ValueCallback<Uri[]> cb = pending;
+        pending = null;
+        if (cb != null) cb.onReceiveValue(photo == null ? null : new Uri[]{ photo });
     }
 
     @Override protected void onActivityResult(int code,int result,Intent data) {
         super.onActivityResult(code,result,data);
-        if(code!=7 || pending==null)return;
+        if(code==CAMERA) { finishCamera(result==RESULT_OK); return; }
+        if(code!=PHOTOS || pending==null)return;
         ArrayList<Uri> files=new ArrayList<>();
         if(result==RESULT_OK && data!=null){
             android.content.ClipData clip=data.getClipData();
@@ -127,12 +163,16 @@ public final class MainActivity extends Activity {
     @Override public void onBackPressed(){
         String url=web.getUrl();
         if(url!=null && url.startsWith(Site.ORIGIN+"/quick/")){
-            web.evaluateJavascript("(()=>{const d=document.querySelector('dialog[open]');if(d){d.close();return true}if(location.hash!=='#add'){location.hash='add';return true}return false})()",
+            web.evaluateJavascript("(()=>{const d=document.querySelector('dialog[open]');if(d){if(!d.querySelector('footer button:disabled'))d.close();return true}if(location.hash!=='#add'){location.hash='add';return true}return false})()",
+                handled->{if("false".equals(handled))moveTaskToBack(true);});
+        }else if(url!=null && url.startsWith(Site.ORIGIN+"/desktop")){
+            web.evaluateJavascript("(()=>{if(document.querySelector('.v-dialog.v-overlay--active')){window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));return true}const a=document.querySelector('.ebq-back');if(a){a.click();return true}return false})()",
                 handled->{if("false".equals(handled))moveTaskToBack(true);});
         }else moveTaskToBack(true);
     }
     @Override public void onDestroy(){
-        if(pending!=null)pending.onReceiveValue(null);
+        if(capture!=null) finishCamera(false);
+        else if(pending!=null)pending.onReceiveValue(null);
         web.destroy();
         super.onDestroy();
     }

@@ -3,15 +3,10 @@ import { ref, computed, onMounted, nextTick } from 'vue'
 import {
     House,
     Search,
-    Plus,
     RefreshCw,
     NotebookText,
     CalendarDays,
     SlidersHorizontal,
-    ChartColumn,
-    Wallet,
-    Settings,
-    Tags,
     ChevronLeft,
     ChevronRight,
     ChevronDown,
@@ -22,28 +17,17 @@ import {
     Receipt,
     HandCoins,
     PiggyBank,
-    Paperclip,
-    BookOpen,
-    Repeat2,
     PanelLeft,
-    SquarePen,
 } from 'lucide-vue-next'
-import { currentToken, api, date, summary, money, filterRows, fetchLocal } from './ledger'
+import { currentToken, api, date, summary, money, filterRows } from './ledger'
 import { desktopEntry, refreshLegacyEntries } from './entry'
 import Timeline from './Timeline.vue'
 import Composer from './Composer.vue'
-const panels = [
-    ['home', '主页', House],
-    ['search', '搜索', Search],
-    ['add', '快速添加', Plus],
-]
-const tools = [
-    ['account/list', '资产', Wallet],
-    ['category/list', '分类', Tags],
-    ['schedule/list', '周期', Repeat2],
-    ['statistics/transaction', '统计', ChartColumn],
-    ['settings/preferences', '设置', Settings],
-]
+import { panels, tools } from './navigation'
+import QuickNav from './QuickNav.vue'
+import Glyph from './Glyph.vue'
+import BookPicker from './BookPicker.vue'
+import TransactionDialog from './TransactionDialog.vue'
 const page = ref('home'),
     books = ref([]),
     bookId = ref(''),
@@ -55,8 +39,9 @@ const page = ref('home'),
     data = ref([]),
     composer = ref(),
     ready = ref(false),
-    picked = ref(),
-    photos = ref([]),
+    categoryTree = ref({}),
+    allTags = ref([]),
+    toast = ref(''),
     dialog = ref(),
     about = ref()
 const book = computed(() => books.value.find((x) => x.id === bookId.value))
@@ -131,7 +116,9 @@ function focusMonth(s) {
     window.scrollTo(0, 0)
 }
 function routeOriginal(p) {
-    location.href = desktopEntry + p
+    sessionStorage.removeItem('quick-target')
+    const group = book.value?.category === 4 ? '&group=virtual' : ''
+    location.href = '/desktop?quick=2&from=' + page.value + group + '#/' + p
 }
 let serial = 0
 async function load() {
@@ -149,7 +136,7 @@ async function load() {
         if (version !== serial) return
         const list = a
             .filter((x) => !x.hidden)
-            .flatMap((x) => (x.subAccounts?.length ? x.subAccounts : [x]))
+            .flatMap((x) => x.subAccounts?.length ? x.subAccounts.map(b => ({ ...b, category: x.category })) : [x])
             .filter((x) => !x.hidden && x.type === 1 && x.currency === 'CNY')
         const cats = new Map(
             Object.values(c)
@@ -162,6 +149,8 @@ async function load() {
                 ),
         )
         const tags = new Map(t.map((x) => [x.id, x.name]))
+        categoryTree.value = c
+        allTags.value = t
         books.value = list
         const preferred = bookId.value || localStorage.getItem(scope.value + ':book')
         if (!list.length) throw Error('还没有可用的人民币账本')
@@ -319,50 +308,53 @@ function drill(s, cat = '') {
     if (cat) f.value.kind = String(kind.value)
     go('search')
 }
-function closePhotos() {
-    photos.value.forEach((p) => URL.revokeObjectURL(p))
-    photos.value = []
-    picked.value = null
+let toastTimer
+function notify(text) {
+    clearTimeout(toastTimer)
+    toast.value = text
+    toastTimer = setTimeout(() => toast.value = '', 2800)
 }
-const photoError = ref(false)
-async function detail(t) {
-    picked.value = t
-    photoError.value = false
-    dialog.value.showModal()
-    for (const p of t.pictures || []) {
-        try {
-            const url = new URL(p.originalUrl, location.origin)
-            if (url.origin !== location.origin) throw Error()
-            const r = await fetchLocal(url.pathname + url.search)
-            if (!r.ok || !r.headers.get('content-type')?.startsWith('image/')) throw Error()
-            const blob = await r.blob()
-            if (picked.value?.id !== t.id) return
-            photos.value.push(URL.createObjectURL(blob))
-        } catch {
-            photoError.value = true
-        }
+function detail(t, action) {
+    dialog.value.open(t, action)
+}
+async function receipt(id) {
+    let t = data.value.find(r => r.id === id)
+    if (!t) {
+        await load()
+        t = data.value.find(r => r.id === id)
+    }
+    if (t) detail(t)
+    else notify('未找到这笔记录，请刷新后核对')
+}
+async function updated(id, action) {
+    if (id) notify(action === 'deleted' ? '交易已删除' : '修改已保存')
+    await load()
+    if (id) {
+        const current = data.value.find(r => r.id === id)
+        composer.value?.syncReceipt(id, action, current, books.value.find(b => b.id === current?.sourceAccountId))
     }
 }
-function originalDay() {
-    const start = Date.parse(picked.value.day + 'T00:00:00+08:00') / 1000
+function originalDay(t) {
+    const start = Date.parse(t.day + 'T00:00:00+08:00') / 1000
     routeOriginal(
         'transaction/list?pageType=0&dateType=255&minTime=' +
             start +
             '&maxTime=' +
             (start + 86399) +
             '&accountIds=' +
-            bookId.value,
+            t.sourceAccountId,
     )
 }
 </script>
 <template>
+    <div v-if="toast" class="toast" role="status">{{ toast }}</div>
     <div v-if="error" class="err">
         {{ error }} <button class="link" @click="retry">重试</button>
         <button class="link" @click="login">登录 / 解锁</button>
     </div>
     <div v-if="busy && !ready" class="blank">正在读取账本…</div>
     <div v-if="ready" :class="['app', page, { collapsed }]">
-        <header>
+        <header class="topbar">
             <button
                 class="menu"
                 v-if="page === 'home'"
@@ -374,15 +366,7 @@ function originalDay() {
             <button v-else class="back" aria-label="返回主页" @click="go('home')">
                 <ArrowLeft :size="20" />
             </button>
-            <label class="book"
-                ><BookOpen :size="18" /><select
-                    :value="bookId"
-                    @change="choose($event.target.value)"
-                    aria-label="账本"
-                >
-                    <option v-for="a in books" :value="a.id" :key="a.id">{{ a.name }}</option></select
-                ><ChevronDown :size="15"
-            /></label>
+            <BookPicker v-if="page !== 'add'" :book="book" :books="books" @choose="choose" />
             <strong v-if="page !== 'home'" class="title">{{
                 page === 'search' ? '搜索账单' : '快速记账'
             }}</strong>
@@ -390,28 +374,16 @@ function originalDay() {
             <button @click="load" title="刷新账单" aria-label="刷新账单">
                 <RefreshCw :size="18" :class="{ spin: busy }" />
             </button>
-            <nav class="tabs">
-                <button
-                    v-for="[id, label, icon] in panels"
-                    :key="id"
-                    :class="{ active: page === id, primary: id === 'add' }"
-                    @click="go(id)"
-                >
-                    <component :is="icon" :size="17" />{{ label }}
-                </button>
-            </nav>
+            <QuickNav :active="page" @go="go" />
         </header>
         <aside v-if="page === 'home'">
             <button class="identity" @click="about.showModal()">
-                <span class="avatar"><NotebookText :size="25" /></span><b>{{ user }}</b
+                <span class="avatar"><Glyph name="book" :icon="NotebookText" :size="42"/></span><b>{{ user }}</b
                 ><small>ezBookkeeping</small>
             </button>
-            <button class="selected" @click="go('home')"><House />首页</button>
-            <button v-for="[id, label, icon] in tools" :key="id" @click="routeOriginal(id)">
-                <component :is="icon" />{{ label }}
-            </button>
-            <button @click="routeOriginal('transaction/list?pageType=0&dateType=0')">
-                <SquarePen />手动记账
+            <button class="selected" @click="go('home')"><Glyph name="home" :icon="House" />首页</button>
+            <button v-for="[id, label, icon, name] in tools" :key="id" @click="routeOriginal(id)">
+                <Glyph :icon="icon" :name="name" />{{ label }}
             </button>
             <button class="about" @click="about.showModal()">关于记账</button>
         </aside>
@@ -428,7 +400,7 @@ function originalDay() {
                         :key="key"
                         @click="openSummary(key)"
                     >
-                        <span :class="['badge', tone]"><component :is="icon" :size="16" /></span
+                        <span :class="['badge', tone]"><Glyph :icon="icon" :name="key" :size="26" /></span
                         ><span
                             ><small>{{ label }}</small
                             ><b>{{ money(sum[key]) }}</b></span
@@ -611,6 +583,8 @@ function originalDay() {
             v-show="page === 'add'"
             :active="page === 'add'"
             :book="book"
+            :books="books"
+            @receipt="receipt"
             :scope="scope"
             :recent="rows.slice(0, 3)"
             @book="choose"
@@ -618,37 +592,14 @@ function originalDay() {
             @detail="detail"
             @search="allTransactions"
         />
-        <dialog ref="dialog" @close="closePhotos" @click.self="dialog.close()">
-            <div v-if="picked" class="detail">
-                <div>
-                    <strong>交易详情</strong
-                    ><button aria-label="关闭" @click="dialog.close()"><X /></button>
-                </div>
-                <h2>{{ picked.parent }} / {{ picked.category }}</h2>
-                <b>¥ {{ money(picked.sourceAmount) }}</b>
-                <p>
-                    {{ book.name }} · {{ picked.day }}
-                    {{ new Date((picked.time + 28800) * 1000).toISOString().slice(11, 16) }}　{{
-                        picked.tags
-                    }}
-                </p>
-                <p>{{ picked.comment }}</p>
-                <small v-if="picked.pictures?.length"
-                    ><Paperclip :size="15" /> {{ picked.pictures.length }} 张附件</small
-                >
-                <p v-if="photoError">部分图片读取失败，可在原版查看。</p>
-                <img v-for="src in photos" :key="src" :src="src" alt="交易附件" />
-                <button class="link" @click="originalDay">
-                    在原版查看当天交易 <ChevronRight :size="14" />
-                </button>
-            </div>
-        </dialog>
+        <TransactionDialog ref="dialog" :books="books" :categories="categoryTree" :tags="allTags"
+            @refresh="updated" @original="originalDay" />
         <dialog ref="about">
             <div class="detail">
                 <div>
                     <strong>快捷记账</strong><button @click="about.close()"><X /></button>
                 </div>
-                <p>ezBookkeeping · 个人版 1.0</p>
+                <p>ezBookkeeping · 个人版 1.1.0</p>
                 <p>西文与数字使用 Inter Variable，中文优先使用小米 MiSans。</p>
                 <p>文字和必要的票据识别结果会发送给配置的 AI。原图仅保存在当前记账服务。</p>
                 <a href="/quick/fonts/Inter-OFL.txt">Inter 字体许可</a>

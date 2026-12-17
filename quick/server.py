@@ -179,16 +179,24 @@ def read_receipt(raw):
         raise Clarify("未读清票据，请写用途和金额，图片仍可作为附件。")
 
 
-def process(ledger, owner, jid, book, text, files, now):
+def receipt_text(files, text, image_mode):
+    if not files or image_mode == "attach":
+        return ""
+    if image_mode is None:  # Jobs from pre-1.1 clients.
+        if re.search(r"\d", text) and not text.startswith("识图"):
+            return ""
+    if len(files) > 1:
+        raise Clarify("请一次识别一张票据，或选择仅作附件并填写总金额。")
+    return read_receipt(files[0])
+
+
+def process(ledger, owner, jid, book, text, files, now, image_mode=None):
     ids = []
     posting = False
     try:
         account = ledger.account(book)
         types = [image_type(raw) for raw in files]
-        scan = files and (not re.search(r"\d", text) or text.startswith("识图"))
-        if scan and len(files) > 1:
-            raise Clarify("有多张附件，请直接写一笔总金额和用途。")
-        ocr = read_receipt(files[0]) if scan else ""
+        ocr = receipt_text(files, text, image_mode)
         kind, amount, when = facts(text.removeprefix("识图"), ocr, now)
         if (
             not re.search(
@@ -291,7 +299,7 @@ def process(ledger, owner, jid, book, text, files, now):
         slots.release()
 
 
-def enqueue(ledger, owner, jid, book, text, files):
+def enqueue(ledger, owner, jid, book, text, files, image_mode=None):
     if not slots.acquire(blocking=False):
         raise Clarify("排队任务较多，请稍后重试。")
     try:
@@ -315,7 +323,7 @@ def enqueue(ledger, owner, jid, book, text, files):
                 "insert into jobs values(?,?,?,?, 'busy','{}')",
                 (owner, jid, fp, int(time.time())),
             )
-        POOL.submit(process, ledger, owner, jid, book, text, files, now)
+        POOL.submit(process, ledger, owner, jid, book, text, files, now, image_mode)
         return dict(state="busy")
     except Exception:
         slots.release()
@@ -363,6 +371,9 @@ class Handler(BaseHTTPRequestHandler):
         body = json.loads(self.rfile.read(n))
         text = body["text"].strip()
         book = body["book"]
+        image_mode = body.get("imageMode")
+        if "imageMode" in body and image_mode not in ("scan", "attach"):
+            raise ValueError()
         if (
             not re.fullmatch(r"\d{1,20}", book)
             or len(text) > 255
@@ -372,7 +383,7 @@ class Handler(BaseHTTPRequestHandler):
         files = [base64.b64decode(s, validate=True) for s in body["files"]]
         if not (text or files) or any(not 0 < len(f) <= MAX_IMAGE for f in files):
             raise ValueError()
-        return self.answer(202, enqueue(ledger, owner, jid, book, text, files))
+        return self.answer(202, enqueue(ledger, owner, jid, book, text, files, image_mode))
 
     def do_GET(self):
         try:

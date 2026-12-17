@@ -1,0 +1,197 @@
+@font-face {
+    font-family: Inter;
+    src: url('/quick/fonts/Inter-latin.woff2') format('woff2');
+    font-weight: 100 900;
+    font-display: swap;
+    unicode-range: U+0000-00FF, U+2000-206F;
+}
+@font-face {
+    font-family: MiSans;
+    src: url('/quick/fonts/MiSans-Regular.ttf') format('truetype');
+    font-display: swap;
+}
+.ebq-desktop {
+    --ebq-font: Inter, MiSans, 'Segoe UI', 'Microsoft YaHei UI', system-ui, sans-serif;
+}
+.ebq-desktop .v-theme--light {
+    --v-theme-primary: 40, 120, 237 !important;
+    --v-theme-background: 245, 246, 248 !important;
+    --v-theme-on-background: 30, 39, 51 !important;
+    --v-theme-on-surface: 30, 39, 51 !important;
+    --v-theme-surface: 255, 255, 255 !important;
+    --v-theme-secondary: 108, 124, 144 !important;
+    --v-border-color: 126, 148, 176 !important;
+    --v-high-emphasis-opacity: 1;
+    --v-medium-emphasis-opacity: 0.72;
+}
+.ebq-desktop
+    :is(
+        .v-application,
+        .v-overlay,
+        .v-btn,
+        .v-field,
+        .v-list-item-title,
+        .v-card-title,
+        .v-table,
+        .nav-items,
+        .title-and-toolbar,
+        input,
+        textarea,
+        select
+    ) {
+    font-family: var(--ebq-font) !important;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: normal !important;
+}
+.ebq-desktop .v-application.v-theme--light,
+.ebq-desktop .v-theme--light .layout-wrapper {
+    background: #f5f6f8 !important;
+}
+.ebq-desktop .v-theme--light :is(.layout-navbar, .layout-vertical-nav) {
+    background: white !important;
+    border-color: #eff1f4 !important;
+    box-shadow: none !important;
+}
+.ebq-desktop .layout-navbar {
+    position: sticky !important;
+    top: 0;
+    z-index: 1000;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+}
+.ebq-desktop .layout-navbar .navbar-content-container,
+.ebq-desktop .layout-vertical-nav .nav-header {
+    height: 57px !important;
+    min-height: 57px !important;
+}
+.ebq-desktop .layout-navbar .navbar-content-container {
+    padding-inline: 16px !important;
+}
+.ebq-desktop .layout-navbar .app-logo,
+.ebq-desktop .app-top-toolbar > a {
+    display: none !important;
+}
+.ebq-desktop .nav-header .app-logo .main-logo {
+    content: url('/quick/icons/book.png');
+    width: 27px;
+    height: 27px;
+    border-radius: 7px;
+}
+.ebq-desktop .nav-header .app-title {
+    font: 600 16px var(--ebq-font) !important;
+}
+.ebq-desktop .v-theme--light .layout-page-content .v-card {
+    box-shadow: none !important;
+    border-radius: 10px !important;
+    border-color: #eff1f4 !important;
+}
+.ebq-desktop .v-btn {
+    text-transform: none;
+    font-weight: 500;
+    font-size: 14px;
+}
+.ebq-desktop .layout-page-content .v-table {
+    font-size: 14px;
+}
+.ebq-desktop .layout-page-content .v-table tr > * {
+    border-color: #eff1f4;
+}
+.ebq-desktop .v-theme--light .navbar-content > .v-btn {
+    color: #6a788c !important;
+}
+.ebq-desktop .navbar-content > .v-avatar {
+    width: 32px !important;
+    height: 32px !important;
+}
+.ebq-tabs {
+    margin-left: 18px;
+}
+.ebq-menu,
+.ebq-menu :is(a, summary) {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font: 500 14px/1.5 var(--ebq-font);
+    color: inherit;
+    white-space: nowrap;
+}
+.ebq-menu :is(a, summary) {
+    cursor: pointer;
+    text-decoration: none !important;
+    border-radius: 7px;
+    padding: 8px 11px;
+}
+.ebq-menu .ebq-back {
+    padding: 7px;
+}
+.ebq-menu details {
+    position: relative;
+}
+.ebq-menu summary {
+    list-style: none;
+    font-size: 15px;
+    font-weight: 600;
+}
+.ebq-menu summary::-webkit-details-marker {
+    display: none;
+}
+.ebq-menu summary .ebq-icon {
+    color: #2878ed;
+}
+.ebq-menu :is(a:hover, a[aria-current], summary:hover, [open] summary) {
+    color: #2878ed;
+    background: #eaf3ff;
+}
+.ebq-tools {
+    position: absolute;
+    top: calc(100% + 7px);
+    width: 164px;
+    padding: 6px;
+    border: 1px solid #8594a620;
+    border-radius: 12px;
+    box-shadow: 0 8px 30px #22355520;
+    background: rgb(var(--v-theme-surface));
+    max-height: calc(100dvh - 125px);
+    overflow-y: auto;
+}
+.ebq-desktop .v-theme--dark .quick-pages button:not(.primary, :hover) {
+    color: #e7eaf1;
+}
+@media (max-width: 890px) {
+    .ebq-menu {
+        gap: 0;
+    }
+    .ebq-tabs {
+        margin-left: 6px;
+    }
+    .ebq-desktop .navbar-content > .v-btn {
+        margin-left: 0 !important;
+    }
+}
+@media (max-width: 720px) {
+    .ebq-desktop .layout-navbar .navbar-content-container {
+        padding-inline: 8px !important;
+    }
+    .ebq-desktop .navbar-content > .v-avatar {
+        margin-left: 4px !important;
+    }
+    .ebq-desktop .layout-page-content {
+        padding: 8px 8px calc(70px + env(safe-area-inset-bottom)) !important;
+    }
+    .ebq-desktop .v-theme--dark .quick-pages {
+        background: #222630;
+    }
+}
+@media (max-width: 390px) {
+    .ebq-menu summary {
+        gap: 3px;
+        padding-inline: 4px;
+        font-size: 14px;
+    }
+    .ebq-menu summary .ebq-icon {
+        display: none;
+    }
+    .ebq-desktop .navbar-content > .v-btn {
+        width: 32px !important;
+    }
+}

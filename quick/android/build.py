@@ -100,6 +100,7 @@ with tempfile.TemporaryDirectory(prefix="ebq-") as td, contextlib.chdir(td):
         "classes",
         "Site.java",
         here / "MainActivity.java",
+        here / "CaptureProvider.java",
     )
     run(
         "java",

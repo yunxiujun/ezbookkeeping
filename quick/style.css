@@ -131,7 +131,7 @@ p {
 .app {
     padding: var(--head) 0 var(--bottom);
 }
-header {
+.topbar {
     position: fixed;
     top: 0;
     left: 0;
@@ -145,21 +145,9 @@ header {
     padding: 0 18px;
     border-bottom: 1px solid var(--line);
 }
-header > button {
+.topbar > button {
     width: 30px;
     height: 34px;
-}
-header .book {
-    gap: 5px;
-    font-size: 15px;
-    font-weight: 550;
-}
-.book svg:first-child {
-    color: var(--blue);
-}
-.book select {
-    max-width: 180px;
-    padding-block: 8px;
 }
 .menu {
     margin-right: calc(var(--side) - 64px);
@@ -170,28 +158,6 @@ header .book {
     left: 50%;
     transform: translateX(-50%);
 }
-.tabs {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-}
-.tabs button {
-    font-weight: 500;
-    padding: 7px 14px;
-    border-radius: 7px;
-}
-.tabs button.active,
-.tabs button:hover {
-    background: #eaf3ff;
-    color: var(--blue);
-}
-.tabs .primary,
-.tabs .primary.active {
-    background: #378bfc;
-    color: white;
-    margin-left: 4px;
-}
-.tabs .primary:hover:not(:disabled),
 button.send:hover:not(:disabled) {
     background: #1669d5;
     color: white;
@@ -219,7 +185,7 @@ aside button {
     padding: 0 13px;
     font-weight: 500;
 }
-aside button > svg {
+aside button > .ebq-icon {
     width: 16px;
     color: #86909d;
 }
@@ -228,7 +194,7 @@ aside button:hover {
     color: #266fdd;
     background: #e9f3ff;
 }
-.selected svg {
+.selected .ebq-icon, aside button:hover .ebq-icon {
     color: currentColor;
 }
 .identity {
@@ -265,6 +231,7 @@ aside button:hover {
     flex-shrink: 0;
 }
 .avatar {
+    overflow: hidden;
     width: 44px;
     height: 44px;
     background: #e2efff;
@@ -334,8 +301,9 @@ aside button:hover {
     font-size: 14px;
 }
 .badge {
-    width: 25px;
-    height: 25px;
+    width: 26px;
+    height: 26px;
+    overflow: hidden;
     color: white;
     border-radius: 7px;
 }
@@ -745,7 +713,7 @@ aside button:hover {
     text-align: left;
     border: 1px solid #dce4ef;
     border-radius: 17px;
-    padding: 15px;
+    padding: 11px 15px 12px;
     background: white;
     box-shadow: 0 4px 22px #1935500c;
 }
@@ -959,53 +927,13 @@ dialog::backdrop {
         --head: 51px;
         --bottom: calc(58px + env(safe-area-inset-bottom));
     }
-    header {
+    .topbar {
         gap: 7px;
         padding: 0 10px;
     }
     .title {
         display: block;
         font-size: 15px;
-    }
-    .book svg:first-child {
-        display: none;
-    }
-    .book select {
-        max-width: 101px;
-        font-size: 14px;
-    }
-    .tabs {
-        position: fixed;
-        bottom: 0;
-        left: 0;
-        right: 0;
-        height: var(--bottom);
-        padding-bottom: env(safe-area-inset-bottom);
-        background: white;
-        border-top: 1px solid var(--line);
-        justify-content: space-around;
-        gap: 0;
-    }
-    .tabs button,
-    .tabs .primary,
-    .tabs .primary.active,
-    .tabs button.active {
-        flex: 1;
-        flex-direction: column;
-        gap: 2px;
-        margin: 0;
-        background: none;
-        color: #6a7685;
-        padding: 6px 0;
-        font-size: 11px;
-    }
-    .tabs button.active,
-    .tabs .primary.active {
-        color: var(--blue);
-    }
-    .tabs svg {
-        width: 21px;
-        height: 21px;
     }
     .dashboard,
     .results {
@@ -1128,4 +1056,126 @@ dialog::backdrop {
         transition: none !important;
         animation: none !important;
     }
+}
+
+.book-picker { position: relative; min-width: 0; max-width: min(210px, 24vw) }
+.book-trigger {
+    color: var(--ink);
+    max-width: 100%;
+    border-radius: 9px;
+    padding: 6px;
+    gap: 8px;
+    font-weight: 550;
+    font-size: 15px;
+}
+.book-trigger:hover, .book-trigger[aria-expanded=true] { background: #eef5ff }
+.book-trigger[aria-expanded=true] > svg { transform: rotate(180deg) }
+.book-picker .ebq-icon { color: var(--blue); border-radius: 6px }
+.book-picker button > span:nth-child(2) { min-width: 0; white-space: nowrap; text-overflow: ellipsis; overflow: hidden }
+.book-list {
+    position: absolute;
+    z-index: 8;
+    left: 0;
+    top: calc(100% + 6px);
+    min-width: 218px;
+    max-width: 80vw;
+    max-height: min(42dvh, 320px);
+    padding: 5px;
+    border: 1px solid #e7ebf2;
+    border-radius: 13px;
+    box-shadow: 0 7px 26px #1831531c, 0 2px 4px #15325c08;
+    background: #fff;
+    overflow: auto;
+    animation: reveal .13s ease-out;
+}
+@keyframes reveal { from { opacity: 0; transform: translateY(3px) } }
+.book-list button { width: 100%; padding: 9px; border-radius: 8px; justify-content: start; gap: 10px }
+.book-list button svg:last-child { margin-left: auto }
+.book-list button[aria-selected=true] { background: #eef5ff; color: var(--blue); font-weight: 550 }
+.book-list button:focus-visible { outline-offset: -2px }
+.book-list button:hover { background: #f4f7fc }
+.above .book-list { top: auto; bottom: calc(100% + 6px); max-height: min(40dvh, 240px) }
+.write-options, .image-options { display: flex; align-items: center }
+.write-options { gap: 10px; margin: -2px -4px 8px }
+.write-options .book-picker { max-width: 42%; flex: 0 1 auto }
+.write-options .book-trigger { font-size: 14px; gap: 6px }
+.image-options { flex: none; border-radius: 8px; padding: 3px; background: #f3f5f8; gap: 1px }
+.image-options button { font-size: 12px; gap: 4px; color: #657489; border-radius: 6px; padding: 5px 9px }
+.image-options button[aria-pressed=true] { color: #1868d5; background: white; box-shadow: 0 1px 4px #354e7524; font-weight: 550 }
+.box textarea { display: block; padding: 2px; margin: 4px 0 }
+.box:focus-within { border-color: #adcbf6 }
+.photo-capture { display: none }
+.saved { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; text-align: left; padding: 0 }
+.saved > svg { color: var(--sub) }
+.tx-row { position: relative }
+.tx-controls { display: none }
+@media (hover: hover) and (pointer: fine) {
+    .tx-controls {
+        display: flex; align-items: center; gap: 2px; position: absolute;
+        inset: 3px 8px 3px auto; background: #f7faff; opacity: 0; pointer-events: none;
+        transition: opacity .12s;
+    }
+    .tx-controls button { width: 30px; height: 32px; border-radius: 6px; color: #687994 }
+    .tx-controls button:hover { background: #e7f1ff }
+    .tx-controls button:last-child:hover { color: #cd3645; background: #ffe6eb }
+    .tx-row:is(:hover, :focus-within) .tx-controls { opacity: 1; pointer-events: auto }
+    .tx-row:is(:hover, :focus-within) .tx { background: #f7faff; padding-right: 78px }
+}
+.tx-sheet { padding: 20px 22px; overflow-wrap: anywhere }
+.tx-sheet :is(.tx-head,footer) { display: flex; align-items: center; justify-content: space-between; gap: 6px }
+.tx-head { margin-bottom: 15px }
+.tx-head button { color: #627184; padding: 5px }
+.tx-summary { display: grid; gap: 9px }
+.tx-summary > div { font-size: 17px; font-weight: 550 }
+.tx-summary b { font-size: 24px }
+.tx-summary p { white-space: pre-wrap }
+.tx-summary p:first-of-type { color: var(--sub); font-size: 13px }
+.tx-sheet footer { border-top: 1px solid #edf0f5; margin-top: 18px; padding-top: 14px }
+.tx-sheet footer button { min-height: 37px; padding: 7px 12px; border-radius: 8px; font-weight: 500 }
+.tx-sheet .link { margin-right: auto; color: var(--sub); font-size: 13px }
+.tx-sheet .confirm { background: var(--blue) }
+.tx-sheet .cancel { background: #f3f5f8 }
+.danger, button.danger:hover:not(:disabled) { color: #d73c49 }
+.tx-sheet button.danger { background: #fff2f3 }
+.tx-sheet .remove { background: #da3746 }
+.tx-sheet footer :is(.confirm,.remove):is(button,:hover) { color: white }
+.tx-sheet footer button:disabled { opacity: .6 }
+.tx-sheet img { width: 100%; margin-top: 12px; border-radius: 8px }
+.tx-sheet form { display: grid; gap: 13px; grid-template-columns: repeat(2, minmax(0,1fr)) }
+.tx-sheet .wide { grid-column: 1 / -1 }
+.tx-sheet form > label { display: grid; justify-content: stretch; gap: 4px; color: #637389; font-size: 13px; min-width: 0 }
+.tx-sheet form :is(input:not([type=checkbox]),textarea,select) {
+    width: 100%; min-width: 0; border-radius: 8px; padding: 9px;
+    color: var(--ink); font-size: 15px; border: 1px solid #dbe2eb; appearance: auto;
+}
+.tx-sheet input[aria-label=金额] { font-weight: 600; font-size: 21px !important }
+.tag-picks { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 13px; max-height: 110px; overflow: auto }
+.tag-picks label { gap: 2px }
+.tag-picks input { accent-color: var(--blue) }
+.tx-sheet .warn { margin: 12px 0 0 }
+.toast { position: fixed; bottom: calc(var(--bottom) + 25px); left: 50%; transform: translateX(-50%); background: #233044; color: white; padding: 9px 17px; border-radius: 9px; z-index: 8 }
+@media (max-width: 720px), (pointer: coarse) {
+    .actions button.attach { display: inline-flex; width: auto; padding: 0 6px; font-size: 13px; color: #566985; min-height: 38px }
+    .actions .hint { display: none }
+    .actions .mobileHint { display: inline }
+}
+@media (max-width:720px) {
+    .book-picker { max-width: 48vw }
+    .search .book-picker { max-width: calc(50vw - 95px) }
+    .book-trigger { font-size: 14px; gap: 4px; padding-inline: 2px }
+    .search .book-trigger .ebq-icon { display: none }
+    .write-options { gap: 6px; margin: -4px 0 6px; justify-content: space-between }
+    .write-options .book-trigger { gap: 4px }
+    .image-options button { padding: 6px 7px }
+    .tx-sheet { padding: 14px }
+    .tx-sheet footer button { padding: 7px 9px }
+    .tx-sheet form :is(input:not([type=checkbox]),textarea,select) { font-size: 16px }
+}
+@media (max-width: 385px) {
+    .image-options button svg { display:none }
+    .image-options button { padding-inline: 6px }
+}
+@media (max-height: 480px) {
+    .above .book-list { max-height: calc(100dvh - 230px) }
+    .write-options { margin-bottom: 1px }
 }
