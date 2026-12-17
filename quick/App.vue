@@ -2,27 +2,23 @@
 import { ref, computed, onMounted, nextTick } from 'vue'
 import {
     RefreshCw,
-    NotebookText,
     ChevronLeft,
     ChevronRight,
     ChevronDown,
-    ArrowLeft,
-    X,
     Receipt,
     HandCoins,
     PiggyBank,
-    PanelLeft,
 } from 'lucide-vue-next'
 import { currentToken, api, date, summary, money } from './ledger'
 import { desktopEntry, refreshLegacyEntries } from './entry'
 import Timeline from './Timeline.vue'
 import Composer from './Composer.vue'
-import { routes, isPage, tools, insights } from './navigation'
+import { routes, isPage, insights } from './navigation'
 import { queryDefaults, scopedRows, bounds, allAccount } from './explore'
 import SearchPage from './SearchPage.vue'
 import Insights from './Insights.vue'
 import Accounts from './Accounts.vue'
-import QuickNav from './QuickNav.vue'
+import AppFrame from './AppFrame.vue'
 import Glyph from './Glyph.vue'
 import BookPicker from './BookPicker.vue'
 import TransactionDialog from './TransactionDialog.vue'
@@ -40,8 +36,7 @@ const page = ref('home'),
     categoryTree = ref({}),
     allTags = ref([]),
     toast = ref(''),
-    dialog = ref(),
-    about = ref()
+    dialog = ref()
 const book = computed(() => books.value.find((x) => x.id === bookId.value))
 const now = date(Date.now() / 1000)
 const year = ref(+now.slice(0, 4)),
@@ -311,57 +306,21 @@ function originalDay(t) {
     </div>
     <div v-if="busy && !ready" class="blank">正在读取账本…</div>
     <div v-if="ready" :class="['app', page, { collapsed }]">
-        <header class="topbar">
-            <button
-                class="menu"
-                v-if="page !== 'add'"
-                @click="collapsed = !collapsed"
-                aria-label="切换侧栏"
-            >
-                <PanelLeft :size="19" />
-            </button>
-            <button v-else class="back" aria-label="返回主页" @click="go('home')">
-                <ArrowLeft :size="20" />
-            </button>
-            <BookPicker
-                v-if="page === 'home'"
-                :book="browseBook"
-                :books="[allAccount, ...books]"
-                @choose="explore"
-            />
-            <strong v-else-if="page === 'add'" class="title">快速记账</strong>
-            <strong v-else class="section-title">{{
-                page === 'search' ? '搜索账单' : pageTitle(page)
-            }}</strong>
-            <span class="space"></span>
+        <AppFrame v-model:collapsed="collapsed" :active="page" :user="user" @go="navigate">
+            <template #title>
+                <BookPicker
+                    v-if="page === 'home'"
+                    :book="browseBook"
+                    :books="[allAccount, ...books]"
+                    @choose="explore"
+                />
+                <strong v-else-if="page === 'add'" class="title">快速记账</strong>
+                <strong v-else class="ebq-heading">{{ page === 'search' ? '搜索账单' : pageTitle(page) }}</strong>
+            </template>
             <button @click="load" title="刷新账单" aria-label="刷新账单">
                 <RefreshCw :size="18" :class="{ spin: busy }" />
             </button>
-            <QuickNav :active="page" @go="navigate" />
-        </header>
-        <button
-            class="drawer-mask"
-            v-if="collapsed && page !== 'add'"
-            aria-label="关闭侧栏"
-            @click="collapsed = false"
-        ></button>
-        <aside v-if="page !== 'add'" @keydown.esc="collapsed = false">
-            <button class="identity" @click="about.showModal()">
-                <span class="avatar"><Glyph name="book" :icon="NotebookText" :size="42" /></span
-                ><b>{{ user }}</b
-                ><small>ezBookkeeping</small>
-            </button>
-            <button
-                v-for="[id, label, icon, name] in tools"
-                :key="id"
-                @click="navigate(id)"
-                :class="{ selected: page === id }"
-                :aria-current="page === id ? 'page' : undefined"
-            >
-                <Glyph :icon="icon" :name="name" />{{ label }}
-            </button>
-            <button class="about" @click="about.showModal()">关于记账</button>
-        </aside>
+        </AppFrame>
         <main v-if="page === 'home'" class="dashboard">
             <div class="left">
                 <div class="totals">
@@ -532,16 +491,5 @@ function originalDay(t) {
             @refresh="updated"
             @original="originalDay"
         />
-        <dialog ref="about">
-            <div class="detail">
-                <div>
-                    <strong>快捷记账</strong><button @click="about.close()"><X /></button>
-                </div>
-                <p>ezBookkeeping · 个人版 1.3.0</p>
-                <p>西文与数字使用 Inter Variable，中文优先使用小米 MiSans。</p>
-                <p>文字和必要的票据识别结果会发送给配置的 AI。原图仅保存在当前记账服务。</p>
-                <a href="/quick/fonts/Inter-OFL.txt">Inter 字体许可</a>
-            </div>
-        </dialog>
     </div>
 </template>

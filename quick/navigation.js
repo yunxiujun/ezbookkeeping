@@ -37,10 +37,26 @@ export const tools = [
     ...original,
     accounts,
 ]
-export const desktopTools = [
-    ...tools,
+export const moreTools = [
     ['statistics/transaction', '更多统计', ChartColumn, 'stats'],
     ['insights/explorer', '探索', Compass],
     ['account/list', '管理账户', Wallet, 'asset'],
 ]
 export const isPage = (path) => routes.some(([id]) => id === path)
+
+export function desktopSection(hash) {
+    const group = hash.split('?')[0].split('/')[1]
+    const item = [...original, ...moreTools].find(([url]) => url.split('/')[0] === group)
+    const [id, label] = item || original[2]
+    const context = {
+        transaction: '视图与筛选',
+        account: '账户分组',
+        statistics: '统计选项',
+        insights: '探索选项',
+    }
+    return {
+        active: group === 'account' ? 'accounts' : id,
+        title: label,
+        context: context[group] || '更多设置',
+    }
+}

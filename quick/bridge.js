@@ -1,5 +1,4 @@
 import { createApp, h, ref } from 'vue'
-import QuickNav from './QuickNav.vue'
 import DesktopMenu from './DesktopMenu.vue'
 import { isPage } from './navigation'
 
@@ -9,7 +8,7 @@ if (window.top === window) {
 
     let host,
         menu,
-        nav,
+        mount,
         navigating = false
     let accountList
     const route = ref(location.hash)
@@ -35,7 +34,7 @@ if (window.top === window) {
         const bar = document.querySelector('.navbar-content .app-top-toolbar')
         if (host && host !== bar) {
             menu.unmount()
-            nav.unmount()
+            mount.remove()
             host = null
             document.documentElement.classList.remove('ebq-desktop')
         }
@@ -61,18 +60,20 @@ if (window.top === window) {
         route.value = location.hash
         selectBookGroup()
         if (host === bar) return
-        const left = document.createElement('div')
-        const right = document.createElement('div')
-        left.className = 'ebq-menu'
-        right.className = 'ebq-tabs'
-        bar.prepend(left)
-        bar.parentElement.append(right)
-        menu = createApp({ render: () => h(DesktopMenu, { route: route.value }) })
-        nav = createApp({
-            render: () => h(QuickNav, { onGo: (id) => location.assign('/quick/#' + id) }),
+        // Keep the native settings and filter controls mounted so their state, menu
+        // activators and dialogs survive opening and closing the secondary drawer.
+        const layout = bar.closest('.layout-wrapper')
+        if (!layout) return
+        mount = document.createElement('div')
+        layout.append(mount)
+        menu = createApp({
+            render: () =>
+                h(DesktopMenu, {
+                    route: route.value,
+                    hasSide: !!layout.querySelector('.layout-vertical-nav'),
+                }),
         })
-        menu.mount(left)
-        nav.mount(right)
+        menu.mount(mount)
         host = bar
         document.documentElement.classList.add('ebq-desktop')
     }

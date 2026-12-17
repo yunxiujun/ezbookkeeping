@@ -27,9 +27,6 @@
     --blue: #2878ed;
     --red: #f0545c;
     --green: #19b678;
-    --head: 57px;
-    --bottom: 0px;
-    --side: 146px;
     color: var(--ink);
     background: var(--bg);
 }
@@ -131,28 +128,6 @@ p {
 .app {
     padding: var(--head) 0 var(--bottom);
 }
-.topbar {
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: var(--head);
-    background: white;
-    z-index: 6;
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    padding: 0 18px;
-    border-bottom: 1px solid var(--line);
-}
-.topbar > button {
-    width: 30px;
-    height: 34px;
-}
-.menu {
-    margin-right: calc(var(--side) - 64px);
-    color: var(--sub);
-}
 .title {
     position: absolute;
     left: 50%;
@@ -162,49 +137,6 @@ button.send:hover:not(:disabled) {
     background: #1669d5;
     color: white;
 }
-aside {
-    position: fixed;
-    left: 0;
-    top: var(--head);
-    bottom: 0;
-    background: #fdfdfd;
-    width: var(--side);
-    display: flex;
-    flex-direction: column;
-    gap: 7px;
-    padding: 14px 10px;
-    overflow: auto;
-}
-aside button {
-    color: #303034;
-    flex-shrink: 0;
-    justify-content: flex-start;
-    gap: 10px;
-    border-radius: 7px;
-    height: 39px;
-    padding: 0 13px;
-    font-weight: 500;
-}
-aside button > .ebq-icon {
-    width: 16px;
-    color: #86909d;
-}
-aside .selected,
-aside button:hover {
-    color: #266fdd;
-    background: #e9f3ff;
-}
-.selected .ebq-icon, aside button:hover .ebq-icon {
-    color: currentColor;
-}
-.identity {
-    align-items: flex-start;
-    height: auto;
-    gap: 2px;
-    margin: 5px 0 16px;
-    padding-block: 8px;
-}
-.identity,
 .totals button > span:last-child,
 .months button,
 .desc,
@@ -214,13 +146,6 @@ aside button:hover {
     display: flex;
     flex-direction: column;
 }
-.identity b {
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-.avatar,
 .badge,
 .symbol,
 .mark,
@@ -228,20 +153,6 @@ aside button:hover {
     display: grid;
     place-items: center;
     flex-shrink: 0;
-}
-.avatar {
-    overflow: hidden;
-    width: 44px;
-    height: 44px;
-    background: #e2efff;
-    color: #216ed4;
-    border-radius: 50%;
-    margin-bottom: 6px;
-}
-.about {
-    margin-top: auto;
-    color: var(--sub);
-    font-size: 12px;
 }
 .block {
     background: white;
@@ -263,13 +174,7 @@ aside button:hover {
     padding: 11px;
     grid-template-columns: minmax(0, 1.65fr) minmax(354px, 1fr);
 }
-.collapsed aside {
-    display: none;
-}
 .collapsed .dashboard {
-    margin: 0;
-}
-.collapsed .menu {
     margin: 0;
 }
 .left {
@@ -759,9 +664,6 @@ dialog::backdrop {
     }
 }
 @media (max-width: 1180px) {
-    :root {
-        --side: 118px;
-    }
     .totals button {
         gap: 7px;
         padding: 12px 8px;
@@ -782,12 +684,6 @@ dialog::backdrop {
     .dashboard {
         grid-template-columns: minmax(0, 1.5fr) minmax(340px, 1fr);
     }
-    aside button {
-        padding: 0 7px;
-    }
-    .identity small {
-        font-size: 10px;
-    }
 }
 @media (max-width: 1000px) {
     .totals .badge,
@@ -799,18 +695,6 @@ dialog::backdrop {
         text-align: center;
     }
     .dashboard {
-        margin: 0;
-    }
-    aside {
-        z-index: 5;
-        width: 145px;
-        box-shadow: 8px 0 24px #182a4714;
-        display: none;
-    }
-    .collapsed aside {
-        display: flex;
-    }
-    .menu {
         margin: 0;
     }
 }
@@ -831,20 +715,8 @@ dialog::backdrop {
     .months span {
         font-size: 12px;
     }
-    .menu,
-    .back {
-        margin: 0;
-    }
 }
 @media (max-width: 720px) {
-    :root {
-        --head: 51px;
-        --bottom: calc(58px + env(safe-area-inset-bottom));
-    }
-    .topbar {
-        gap: 7px;
-        padding: 0 10px;
-    }
     .title {
         display: block;
         font-size: 15px;

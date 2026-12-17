@@ -9,25 +9,8 @@
 :root:has(dialog[open]) {
     overflow: hidden;
 }
-aside {
-    border-right: 1px solid #edf0f4;
-    background: #fcfcfd;
-    gap: 4px;
-    bottom: var(--bottom);
-}
-aside button {
-    white-space: nowrap;
-    min-height: 38px;
-}
-aside button:nth-child(6) {
-    margin-top: 14px;
-}
-.drawer-mask,
 .mobile-insights {
     display: none;
-}
-.section-title {
-    font-size: 17px;
 }
 .chart-link {
     gap: 5px;
@@ -545,9 +528,6 @@ aside button:nth-child(6) {
     margin-left: 12px;
 }
 @media (max-width: 1180px) {
-    :root {
-        --side: 130px;
-    }
     .scope-bar {
         gap: 8px;
     }
@@ -563,25 +543,6 @@ aside button:nth-child(6) {
 @media (max-width: 1000px) {
     :root {
         --rail: 0px;
-    }
-    .drawer-mask {
-        position: fixed;
-        inset: var(--head) 0 var(--bottom);
-        display: block;
-        background: #22324a3d;
-        z-index: 7;
-    }
-    .drawer-mask:active:not(:disabled) {
-        transform: none;
-    }
-    aside {
-        width: min(72vw, 242px);
-        z-index: 8;
-        padding: 15px 12px;
-    }
-    aside button {
-        padding-inline: 16px;
-        height: 42px;
     }
 }
 @media (max-width: 850px) {
@@ -635,16 +596,6 @@ aside button:nth-child(6) {
     }
 }
 @media (max-width: 720px) {
-    .topbar > button {
-        height: 42px;
-        width: 36px;
-    }
-    .section-title {
-        position: absolute;
-        left: 50%;
-        transform: translateX(-50%);
-        font-size: 16px;
-    }
     .workspace {
         padding: 10px 10px 20px;
         --gutter: 14px;
