@@ -1,5 +1,5 @@
 <script setup>
-import { ref, nextTick, onMounted, watch, reactive } from 'vue'
+import { ref, nextTick, onMounted, watch, reactive, computed } from 'vue'
 import {
     ImagePlus,
     ArrowUp,
@@ -15,6 +15,7 @@ import {
 } from 'lucide-vue-next'
 import { uuid, encode, fetchLocal, money } from './ledger'
 import BookPicker from './BookPicker.vue'
+import { amountReply, waitingForAmount } from './followup'
 const props = defineProps({ book: Object, books: Array, active: Boolean, scope: String, recent: Array })
 const emit = defineEmits(['update', 'detail', 'book', 'search', 'receipt'])
 const messages = ref([]),
@@ -30,6 +31,11 @@ const queueKey = props.scope + ':jobs'
 const imageKey = props.scope + ':image-mode'
 const mode = ref(localStorage.getItem(imageKey) === 'attach' ? 'attach' : 'scan')
 const needsText = ref(false)
+const last = computed(() => messages.value.at(-1))
+const awaitingAmount = computed(() => waitingForAmount(last.value, props.book?.id, mode.value))
+watch([() => props.book?.id, mode], () => {
+    if (last.value) last.value.detached = true
+})
 function chooseMode(value) {
     mode.value = value
     localStorage.setItem(imageKey, value)
@@ -135,7 +141,7 @@ async function poll(msg) {
         await wait(1100)
     }
 }
-async function submit() {
+function submit() {
     const text = draft.value.trim()
     if ((!text && !files.value.length) || !props.book || warning.value) return
     if (mode.value === 'scan' && files.value.length > 1) return
@@ -144,18 +150,42 @@ async function submit() {
         focus()
         return
     }
+    if (amountReply(last.value, text, props.book.id, mode.value, files.value.length)) {
+        if (answer(last.value, text)) draft.value = ''
+        return
+    }
+    send(text, props.book, mode.value, files.value)
+    draft.value = ''
+    files.value = []
+}
+function answer(m, amount) {
+    if (m.answered || m.state !== 'failed' || !m.needsAmount || !m.files.length) return false
+    const book = props.books.find((b) => b.id === m.book)
+    if (!book) {
+        warning.value = '原账本已不可用，请重新选择。'
+        return false
+    }
+    const text = [m.text, amount].filter(Boolean).join(' ')
+    if (text.length > 255) {
+        warning.value = '请先精简这笔的备注。'
+        return false
+    }
+    m.answered = true
+    send(text, book, m.imageMode, m.files, m.id)
+    m.files = []
+    return true
+}
+async function send(text, book, imageMode, attachments, replyTo) {
     const msg = reactive({
         id: uuid(),
         state: 'busy',
-        book: props.book.id,
-        name: props.book.name,
-        imageMode: mode.value,
+        book: book.id,
+        name: book.name,
+        imageMode,
         text,
-        files: files.value,
+        files: attachments,
     })
     messages.value.push(msg)
-    draft.value = ''
-    files.value = []
     save()
     focus()
     scroll()
@@ -163,6 +193,7 @@ async function submit() {
     try {
         body = JSON.stringify({
             text,
+            replyTo,
             book: msg.book,
             imageMode: msg.imageMode,
             files: await Promise.all(msg.files.map((p) => encode(p.file))),
@@ -176,12 +207,21 @@ async function submit() {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body,
-            keepalive: body.length < 48000,
+            // Chromium shares a small keepalive budget across requests on a page.
+            // Two consecutive thumbnails can exhaust it before the second POST.
+            keepalive: !msg.files.length,
         })
         if ([400, 409, 413].includes(r.status)) {
             const d = await r.json().catch(() => ({}))
             finish(msg, { state: 'failed', message: d.message || '未提交，请检查附件大小。' })
             return
+        }
+        if (r.ok) {
+            const d = await r.json()
+            if (['done', 'failed', 'check'].includes(d.state)) {
+                finish(msg, d)
+                return
+            }
         }
     } catch {
         /* The previous POST may have reached the server. Only poll. */
@@ -193,11 +233,22 @@ function correct(m) {
         warning.value = '请先完成当前输入，再补充上一笔。'
         return
     }
+    if (!props.books.some((b) => b.id === m.book)) {
+        warning.value = '原账本已不可用，请重新选择。'
+        return
+    }
     emit('book', m.book)
-    draft.value = m.text || ''
+    draft.value = m.text ? m.text + ' ' : ''
     files.value = m.files.map((p) => preview(p.file))
+    m.detached = true
+    m.answered = true
+    for (const p of m.files) URL.revokeObjectURL(p.url)
+    m.files = []
     warning.value = ''
-    focus()
+    nextTick(() => {
+        input.value?.focus({ preventScroll: true })
+        input.value?.setSelectionRange(draft.value.length, draft.value.length)
+    })
 }
 function drop(e) {
     dragging.value = false
@@ -221,6 +272,7 @@ function syncReceipt(id, action, row, account) {
         Object.assign(m, {
             amount: row.sourceAmount,
             category: row.category,
+            title: row.comment,
             name: account?.name || m.name,
             edited: true,
         })
@@ -237,7 +289,7 @@ defineExpose({ focus, syncReceipt })
                 <p>
                     {{
                         mode === 'scan'
-                            ? '输入用途和金额，或直接发一张票据'
+                            ? '输入用途和金额，或发商品图、付款截图'
                             : '输入用途和金额，图片仅随账保存'
                     }}
                 </p>
@@ -266,7 +318,7 @@ defineExpose({ focus, syncReceipt })
                     <div v-if="m.files.length">
                         <img v-for="p in m.files" :key="p.url" :src="p.url" alt="票据" />
                     </div>
-                    {{ m.text || (m.pictures || m.files.length ? '图片记账' : '上次的提交') }}
+                    {{ m.text || (m.pictures || m.files.length || m.answered ? '图片记账' : '上次的提交') }}
                 </div>
                 <div class="reply">
                     <span class="mark" :class="{ success: m.state === 'done' }"
@@ -277,6 +329,16 @@ defineExpose({ focus, syncReceipt })
                     <div>
                         <small>{{ m.name }} <template v-if="m.provider"> · 备用 AI</template></small>
                         <div v-if="m.deleted" class="saved">这笔交易已删除</div>
+                        <small v-else-if="m.answered" class="hint-done">已补充</small>
+                        <div v-else-if="m.needsAmount && m.files.length" class="price-check">
+                            <strong v-if="m.title">{{ m.title }}</strong>
+                            <div>{{ m.message }}{{ m === last && awaitingAmount ? '可直接回复金额。' : '' }}</div>
+                            <button v-if="m.suggested" class="price-ok"
+                                @click="answer(m, (m.suggested / 100).toFixed(2))">
+                                按 ¥{{ money(m.suggested) }} 记账
+                            </button>
+                            <button class="link" @click="correct(m)">补充实付</button>
+                        </div>
                         <button
                             v-else-if="m.state === 'done'"
                             class="saved"
@@ -290,8 +352,9 @@ defineExpose({ focus, syncReceipt })
                             >
                             <small v-if="m.pictures"><Paperclip :size="13" />{{ m.pictures }} 张</small>
                             <ChevronRight :size="14" />
+                            <span v-if="m.title" class="receipt-title">{{ m.title }}</span>
                         </button>
-                        <div v-else-if="m.state === 'busy'">正在识别…</div>
+                        <div v-else-if="m.state === 'busy'">{{ m.files.length && m.imageMode === 'scan' ? '正在识别图片和用途…' : '正在识别用途…' }}</div>
                         <div v-else-if="m.state === 'posting'">正在核对交易…</div>
                         <div v-else>
                             {{ m.message }}
@@ -336,7 +399,7 @@ defineExpose({ focus, syncReceipt })
                     maxlength="255"
                     rows="2"
                     enterkeyhint="send"
-                    :placeholder="book?.name === '旅行' ? '例如：昨天高铁 168 元' : '例如：午餐 26 元'"
+                    :placeholder="awaitingAmount && !files.length ? '回复实付金额，或输入下一笔' : book?.name === '旅行' ? '例如：昨天高铁 168 元' : '例如：午餐 26 元'"
                 ></textarea>
                 <div class="actions">
                     <input
@@ -388,7 +451,7 @@ defineExpose({ focus, syncReceipt })
                           ? '仅作附件时，请填写用途和金额'
                           : files.length
                             ? mode === 'scan'
-                                ? '识别票据并保存原图，填写的金额优先'
+                                ? '提取品名和实付金额，保存原图。手填金额优先'
                                 : '不识别图片，请填写用途和金额'
                             : '发送后自动记账，可继续输入下一笔'
                 }}</small

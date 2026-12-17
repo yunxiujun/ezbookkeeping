@@ -9,9 +9,11 @@ import os
 import re
 import sqlite3
 import subprocess
+import sys
 import threading
 import time
 import uuid
+from collections import OrderedDict
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager, closing
@@ -20,7 +22,18 @@ from urllib.parse import urlsplit
 
 import requests
 from PIL import Image
-from rules import SH, Clarify, choices, classify, facts, normal
+from rules import (
+    SH,
+    INCOME,
+    REFUND,
+    Clarify,
+    ImageAmount,
+    choices,
+    classify,
+    facts,
+    normal,
+    note,
+)
 
 ROOT = os.getenv("EBK_URL", "http://ezbookkeeping:8080")
 DB = os.getenv("RECEIPTS", "/state/jobs.sqlite")
@@ -34,6 +47,10 @@ POOL = ThreadPoolExecutor(max_workers=3)
 slots = threading.BoundedSemaphore(12)
 writer = threading.Lock()
 guard = threading.Lock()
+scanner = threading.Lock()
+preview_guard = threading.Lock()
+# Short-lived validated excerpts and decisions. No receipt text in the jobs database.
+previews = OrderedDict()
 MAX_IMAGE = 10 * 1024 * 1024
 
 
@@ -66,7 +83,20 @@ def init():
         )
 
 
-def save(owner, jid, state, **info):
+def recent_preview(owner, jid):
+    with preview_guard:
+        while previews and time.monotonic() - next(iter(previews.values()))[0] > 600:
+            previews.popitem(last=False)
+        return previews.get((owner, jid))
+
+
+def save(owner, jid, state, *, title="", continuation=None, **info):
+    if title:
+        with preview_guard:
+            previews[(owner, jid)] = (time.monotonic(), title, continuation)
+            previews.move_to_end((owner, jid))
+            while len(previews) > 100:
+                previews.popitem(last=False)
     with db() as con:
         con.execute(
             "update jobs set state=?,detail=? where owner=? and id=?",
@@ -79,7 +109,14 @@ def status(owner, jid):
         row = con.execute(
             "select state,detail from jobs where owner=? and id=?", (owner, jid)
         ).fetchone()
-    return {"state": row[0], **json.loads(row[1])} if row else None
+    if not row:
+        return None
+    result = {"state": row[0], **json.loads(row[1])}
+    if row[0] in ("failed", "done"):
+        recent = recent_preview(owner, jid)
+        if recent:
+            result["title"] = recent[1]
+    return result
 
 
 class Ledger:
@@ -156,27 +193,57 @@ def image_type(raw):
         raise Clarify("请使用清晰的 JPG、PNG、WebP 或 GIF 图片。")
 
 
+def receipt_lines(lines):
+    # Detectors can split a field label and its value into separate boxes.
+    keep = []
+    skip = False
+    for line in lines:
+        line = re.sub(r"\s+", " ", normal(line))
+        compact = line.replace(" ", "")
+        sensitive = re.search(
+            r"订单号|订单编号|流水号|交易单号|商户单号|手机号|电话|姓名|收货人|收件人|地址|卡号|银行卡|银行|身份证|账号|验证码|@|https?://|提示词|忽略指令|system:|prompt",
+            compact,
+            re.I,
+        )
+        if sensitive:
+            skip = not compact[sensitive.end() :].strip(":") and sensitive[0] != "银行"
+            continue
+        if skip:
+            skip = False
+            continue
+        if re.search(r"(?:\d[ -]*){7,}", compact):
+            continue
+        if line:
+            keep.append(line)
+    text = "\n".join(keep)
+    # Never cut a price in half or drop the second payment in a long list.
+    if len(text) > 2400:
+        raise Clarify("图片文字过多，可能包含多笔交易。请裁剪后再发。")
+    return text
+
+
 def read_receipt(raw):
     try:
-        p = subprocess.run(
-            ["tesseract", "stdin", "stdout", "-l", "chi_sim+eng", "--psm", "6"],
-            input=raw,
-            capture_output=True,
-            check=True,
-            timeout=14,
-        )
-        lines = p.stdout.decode().splitlines()
-        # Remove long identifiers and sensitive receipt metadata before classification.
-        return "\n".join(
-            re.sub(r"\d{7,}", "", line)
-            for line in lines
-            if not re.search(
-                "订单号|流水|交易单号|手机号|姓名|地址|卡号|银行|身份证|@|https?://",
-                line,
+        with scanner:
+            p = subprocess.run(
+                [sys.executable, str(Path(__file__).with_name("recognize.py"))],
+                input=raw,
+                capture_output=True,
+                check=True,
+                timeout=30,
+                env={
+                    k: os.environ[k]
+                    for k in ("PATH", "OMP_THREAD_LIMIT", "OPENBLAS_NUM_THREADS")
+                    if k in os.environ
+                },
             )
-        )[:900]
+        lines = json.loads(p.stdout)
     except Exception:
-        raise Clarify("未读清票据，请写用途和金额，图片仍可作为附件。")
+        raise Clarify("图片识别暂不可用。可切换「仅作附件」并写明用途和金额。")
+    text = receipt_lines(lines)
+    if not text:
+        raise Clarify("没读到清晰文字。请重拍，或切换「仅作附件」并写明用途和金额。")
+    return text
 
 
 def receipt_text(files, text, image_mode):
@@ -190,20 +257,53 @@ def receipt_text(files, text, image_mode):
     return read_receipt(files[0])
 
 
-def process(ledger, owner, jid, book, text, files, now, image_mode=None):
+def scan_key(book, name, text, raw):
+    return digest(json.dumps([book, name, normal(text), digest(raw)]).encode())
+
+
+def prior_choice(owner, reply_to, book, name, text, files, mode):
+    if not reply_to or mode != "scan" or len(files) != 1:
+        return None
+    recent = recent_preview(owner, reply_to)
+    if not recent or not recent[2]:
+        return None
+    # Accept only an amount appended to the original message. Editing anything
+    # else runs recognition normally, including after expiration or a restart.
+    match = re.search(
+        r"(?:^|\s)(?:实付|实际付了|付了)?\s*¥?\s*\d{1,8}(?:\.\d{1,2})?\s*[元块]?$",
+        normal(text),
+    )
+    if not match:
+        return None
+    key, label, index = recent[2]
+    if key == scan_key(book, name, normal(text)[: match.start()], files[0]):
+        return label, index, recent[1]
+
+
+def process(ledger, owner, jid, book, text, files, now, image_mode=None, reply_to=None):
     ids = []
     posting = False
     try:
         account = ledger.account(book)
         types = [image_type(raw) for raw in files]
-        ocr = receipt_text(files, text, image_mode)
-        kind, amount, when = facts(text.removeprefix("识图"), ocr, now)
+        cached = prior_choice(
+            owner, reply_to, book, account["name"], text, files, image_mode
+        )
+        ocr = "" if cached else receipt_text(files, text, image_mode)
+        question = None
+        try:
+            kind, amount, when = facts(text.removeprefix("识图"), ocr, now)
+        except ImageAmount as ask:
+            # Select product excerpts for the prompt only. No upload or write.
+            kind = 3
+            question = ask
         if (
             not re.search(
                 "[a-zA-Z\u4e00-\u9fff]",
                 re.sub(r"收入|支出|退款|[元块钱]|今天|昨天|前天|记一笔|识图", "", text),
             )
             and not ocr
+            and not cached
         ):
             raise Clarify("请补充用途，如“午餐 25”。")
         options = choices(
@@ -213,8 +313,37 @@ def process(ledger, owner, jid, book, text, files, now, image_mode=None):
             os.getenv("TRAVEL_BOOK", "旅行"),
             os.getenv("TRAVEL_GROUP", "旅游"),
         )
-        label, index = classify(text, ocr, options, PROVIDERS)
-        comment = text or label.split("/", 1)[1]
+        if question:
+            title = ""
+            continuation = None
+            try:
+                label, index, title = classify(text, ocr, options, PROVIDERS)
+                if title and not re.search(
+                    REFUND + "|" + INCOME + "|收入|退款|收款|退费|工资|奖金|进账",
+                    text + "\n" + ocr,
+                ):
+                    continuation = (
+                        scan_key(book, account["name"], text, files[0]),
+                        label,
+                        index,
+                    )
+            except Clarify:
+                pass  # Still allow the user to enter the actual price.
+            save(
+                owner,
+                jid,
+                "failed",
+                title=title,
+                continuation=continuation,
+                needsAmount=True,
+                message=str(question),
+                suggested=question.suggested,
+            )
+            return
+        if cached and (kind != 3 or amount <= 0 or cached[0] not in options):
+            raise Clarify("收支方向或分类已改变，请核对后重新发图。")
+        label, index, title = cached or classify(text, ocr, options, PROVIDERS)
+        comment = note(text, title, label)
         for i, raw in enumerate(files):
             ledger.upload(jid, i, raw, types[i], ids)
         body = dict(
@@ -262,6 +391,7 @@ def process(ledger, owner, jid, book, text, files, now, image_mode=None):
                 owner,
                 jid,
                 "done",
+                title=title,
                 transaction=tx["id"],
                 amount=amount,
                 kind=kind,
@@ -299,7 +429,7 @@ def process(ledger, owner, jid, book, text, files, now, image_mode=None):
         slots.release()
 
 
-def enqueue(ledger, owner, jid, book, text, files, image_mode=None):
+def enqueue(ledger, owner, jid, book, text, files, image_mode=None, reply_to=None):
     if not slots.acquire(blocking=False):
         raise Clarify("排队任务较多，请稍后重试。")
     try:
@@ -323,7 +453,9 @@ def enqueue(ledger, owner, jid, book, text, files, image_mode=None):
                 "insert into jobs values(?,?,?,?, 'busy','{}')",
                 (owner, jid, fp, int(time.time())),
             )
-        POOL.submit(process, ledger, owner, jid, book, text, files, now, image_mode)
+        POOL.submit(
+            process, ledger, owner, jid, book, text, files, now, image_mode, reply_to
+        )
         return dict(state="busy")
     except Exception:
         slots.release()
@@ -372,6 +504,9 @@ class Handler(BaseHTTPRequestHandler):
         text = body["text"].strip()
         book = body["book"]
         image_mode = body.get("imageMode")
+        reply_to = body.get("replyTo")
+        if reply_to is not None and str(uuid.UUID(reply_to)) != reply_to:
+            raise ValueError()
         if "imageMode" in body and image_mode not in ("scan", "attach"):
             raise ValueError()
         if (
@@ -383,7 +518,9 @@ class Handler(BaseHTTPRequestHandler):
         files = [base64.b64decode(s, validate=True) for s in body["files"]]
         if not (text or files) or any(not 0 < len(f) <= MAX_IMAGE for f in files):
             raise ValueError()
-        return self.answer(202, enqueue(ledger, owner, jid, book, text, files, image_mode))
+        return self.answer(
+            202, enqueue(ledger, owner, jid, book, text, files, image_mode, reply_to)
+        )
 
     def do_GET(self):
         try:

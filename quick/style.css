@@ -1107,6 +1107,10 @@ dialog::backdrop {
 .photo-capture { display: none }
 .saved { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; text-align: left; padding: 0 }
 .saved > svg { color: var(--sub) }
+.reply > div { min-width: 0; overflow-wrap: anywhere }
+.price-check strong { display: block; font-weight: 550; margin-top: 2px }
+.price-ok { margin: 6px 8px 2px 0; background: #eaf3ff; color: #1965c7; font-weight: 550; padding: 6px 12px; border-radius: 9px }
+.saved .receipt-title { flex-basis: 100%; color: var(--sub); font-size: 14px; line-height: 1.55 }
 .tx-row { position: relative }
 .tx-controls { display: none }
 @media (hover: hover) and (pointer: fine) {

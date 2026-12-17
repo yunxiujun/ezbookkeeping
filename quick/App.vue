@@ -599,7 +599,7 @@ function originalDay(t) {
                 <div>
                     <strong>快捷记账</strong><button @click="about.close()"><X /></button>
                 </div>
-                <p>ezBookkeeping · 个人版 1.1.1</p>
+                <p>ezBookkeeping · 个人版 1.2.0</p>
                 <p>西文与数字使用 Inter Variable，中文优先使用小米 MiSans。</p>
                 <p>文字和必要的票据识别结果会发送给配置的 AI。原图仅保存在当前记账服务。</p>
                 <a href="/quick/fonts/Inter-OFL.txt">Inter 字体许可</a>

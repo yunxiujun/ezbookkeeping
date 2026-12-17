@@ -1,6 +1,7 @@
 **
 !server.py
 !rules.py
+!recognize.py
 !nginx.conf
 !start.sh
 !dist/
