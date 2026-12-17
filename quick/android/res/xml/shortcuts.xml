@@ -1,5 +1,5 @@
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
-    <shortcut android:shortcutId="add" android:enabled="true" android:icon="@drawable/book" android:shortcutShortLabel="@string/quick">
+    <shortcut android:shortcutId="add" android:enabled="true" android:icon="@mipmap/book" android:shortcutShortLabel="@string/quick">
         <intent android:action="app.ebk.fastentry.ADD" android:targetPackage="app.ebk.fastentry" android:targetClass="app.ebk.fastentry.MainActivity"/>
     </shortcut>
 </shortcuts>

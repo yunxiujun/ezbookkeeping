@@ -1,6 +1,6 @@
 import { createApp, h, ref } from 'vue'
 import DesktopMenu from './DesktopMenu.vue'
-import { isPage } from './navigation'
+import { isPage, mcpPage } from './navigation'
 
 const embedded =
     window.top !== window &&
@@ -78,7 +78,7 @@ if (window.top === window || embedded) {
         const target =
             sessionStorage.getItem('quick-target') ||
             (location.hash.split('?')[0] === '#/' ? 'home' : '')
-        if (!embedded && isPage(target)) {
+        if (!embedded && (isPage(target) || target === mcpPage)) {
             const blocked = [
                 ...document.querySelectorAll(
                     'dialog[open],.transaction-edit-amount,.v-dialog.v-overlay--active,[role="dialog"]',

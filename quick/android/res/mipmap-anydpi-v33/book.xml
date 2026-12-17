@@ -1,0 +1,5 @@
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/coin_blue"/>
+    <foreground android:drawable="@drawable/coin"/>
+    <monochrome android:drawable="@drawable/coin"/>
+</adaptive-icon>

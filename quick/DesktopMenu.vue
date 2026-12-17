@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import { ArrowLeft, SlidersHorizontal, X } from 'lucide-vue-next'
-import { desktopSection, moreTools, routes, isPage } from './navigation'
+import { desktopSection, moreTools, routes, isPage, mcpPage } from './navigation'
 import AppFrame from './AppFrame.vue'
 import Glyph from './Glyph.vue'
 
@@ -29,7 +29,7 @@ function sync() {
 }
 function go(id) {
     open.value = false
-    if (isPage(id)) location.assign('/quick/#' + id)
+    if (isPage(id) || id === mcpPage) location.assign('/quick/#' + id)
     else location.hash = '/' + id
 }
 function close() {
@@ -89,6 +89,13 @@ onUnmounted(() => {
         @go="go"
         @toggle="open = false"
     >
+        <button
+            v-if="current.active === 'settings/preferences'"
+            class="ebq-options"
+            @click="go(mcpPage)"
+        >
+            MCP
+        </button>
         <button
             class="ebq-back"
             :aria-label="'返回' + back[1]"

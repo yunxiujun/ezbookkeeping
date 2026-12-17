@@ -43,11 +43,18 @@ export const moreTools = [
     ['account/list', '管理账户', Wallet, 'asset'],
 ]
 export const isPage = (path) => routes.some(([id]) => id === path)
+export const mcpPage = 'settings/mcp'
+export const settingsTabs = [
+    ['settings/preferences', '偏好设置'],
+    [mcpPage, 'MCP 连接'],
+    ['settings/user/security', '账号安全'],
+]
 // Only the known list pages and the generated single-day transaction query
 // can be loaded from an outer address. Never accept an arbitrary frame URL.
 export function isWorkspace(path) {
     return (
         [...original, ...moreTools].some(([id]) => id === path) ||
+        settingsTabs.some(([id]) => id === path) ||
         /^transaction\/list\?pageType=0&dateType=255&minTime=\d+&maxTime=\d+&accountIds=\d+$/.test(path)
     )
 }
@@ -63,6 +70,7 @@ export function desktopSection(hash) {
         insights: '探索选项',
     }
     return {
+        path: hash.split('?')[0].slice(2),
         active: group === 'account' ? 'accounts' : id,
         title: label,
         context: context[group] || '更多设置',

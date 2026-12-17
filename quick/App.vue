@@ -16,7 +16,16 @@ import { desktopEntry, refreshLegacyEntries } from './entry'
 import Distribution from './Distribution.vue'
 import Timeline from './Timeline.vue'
 import Composer from './Composer.vue'
-import { routes, isPage, insights, isWorkspace, desktopSection } from './navigation'
+import {
+    routes,
+    isPage,
+    insights,
+    isWorkspace,
+    desktopSection,
+    mcpPage,
+    settingsTabs,
+} from './navigation'
+import McpSettings from './McpSettings.vue'
 import NativeWorkspace from './NativeWorkspace.vue'
 import { queryDefaults, scopedRows, bounds, allAccount } from './explore'
 import SearchPage from './SearchPage.vue'
@@ -61,6 +70,7 @@ const workspace = ref()
 const section = ref(null)
 const returnPage = ref('home')
 const embedded = computed(() => isWorkspace(page.value))
+const settings = computed(() => section.value?.active === 'settings/preferences')
 let returnScroll = 0
 const search = ref()
 const origin = ref('')
@@ -116,7 +126,10 @@ function go(p) {
     location.hash = p
 }
 function login() {
-    sessionStorage.setItem('quick-target', embedded.value ? returnPage.value : page.value)
+    sessionStorage.setItem(
+        'quick-target',
+        embedded.value && page.value !== mcpPage ? returnPage.value : page.value,
+    )
     location.replace(desktopEntry)
 }
 function retry() {
@@ -296,13 +309,15 @@ function originalDay(t) {
 }
 </script>
 <template>
-    <div v-if="toast" class="toast" role="status">{{ toast }}</div>
+    <div v-if="toast" class="toast" :class="{ 'mc-toast': page === mcpPage }" role="status">
+        {{ toast }}
+    </div>
     <div v-if="error" class="err">
         {{ error }} <button class="link" @click="retry">重试</button>
         <button class="link" @click="login">登录 / 解锁</button>
     </div>
     <div v-if="busy && !ready" class="blank">正在读取账本…</div>
-    <div v-if="ready" :class="['app', embedded ? 'native-page' : page, { collapsed }]">
+    <div v-if="ready" :class="['app', embedded ? 'native-page' : page, { collapsed, settings }]">
         <AppFrame
             v-model:collapsed="collapsed"
             :active="section?.active || page"
@@ -331,6 +346,7 @@ function originalDay(t) {
                     <ArrowLeft :size="18" /><span>返回{{ pageTitle(returnPage) }}</span>
                 </button>
                 <button
+                    v-if="page !== mcpPage"
                     class="ebq-options"
                     :aria-label="section.context"
                     :aria-expanded="workspace?.open"
@@ -343,8 +359,19 @@ function originalDay(t) {
                 <RefreshCw :size="18" :class="{ spin: busy }" />
             </button>
         </AppFrame>
+        <nav v-if="settings" class="settings-tabs" aria-label="设置导航">
+            <button
+                v-for="[id, label] in settingsTabs"
+                :key="id"
+                @click="go(id)"
+                :aria-current="section.path === id ? 'page' : undefined"
+            >
+                {{ label }}
+            </button>
+        </nav>
+        <McpSettings v-if="page === mcpPage" @notify="notify" />
         <NativeWorkspace
-            v-if="embedded"
+            v-else-if="embedded"
             ref="workspace"
             :route="page"
             :title="section.title"

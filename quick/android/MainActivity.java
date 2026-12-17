@@ -118,7 +118,8 @@ public final class MainActivity extends Activity {
         setIntent(intent);
         String u=web.getUrl();
         if(u!=null && u.startsWith(Site.ORIGIN+"/quick/"))
-            web.evaluateJavascript("location.hash='add';document.querySelector('textarea')?.focus()",null);
+            web.evaluateJavascript("(()=>{if(document.querySelector('dialog[open]'))return;"
+                + "location.hash='add';requestAnimationFrame(()=>document.querySelector('.composer textarea')?.focus())})()",null);
         else if(u!=null && u.startsWith(Site.ORIGIN+"/desktop"))
             web.evaluateJavascript("(()=>{if(document.querySelector('.v-dialog.v-overlay--active,.transaction-edit-amount'))return;if(document.querySelector('.quick-pages'))location.assign('/quick/#add');else sessionStorage.setItem('quick-target','add')})()",null);
         else web.loadUrl(START);
@@ -163,7 +164,14 @@ public final class MainActivity extends Activity {
     @Override public void onBackPressed(){
         String url=web.getUrl();
         if(url!=null && url.startsWith(Site.ORIGIN+"/quick/")){
-            web.evaluateJavascript("(()=>{const d=document.querySelector('dialog[open]');if(d){if(!d.querySelector('footer button:disabled'))d.close();return true}if(location.hash!=='#add'){location.hash='add';return true}return false})()",
+            web.evaluateJavascript("(()=>{const d=document.querySelector('dialog[open]');"
+                + "if(d){if(!d.querySelector('footer button:disabled')&&d.dispatchEvent(new Event('cancel',{cancelable:true})))d.close();return true}"
+                + "const mask=document.querySelector('.ebq-mask');if(mask?.getClientRects().length){mask.click();return true}"
+                + "const frame=document.querySelector('.native-workspace iframe')?.contentDocument;"
+                + "if(frame?.querySelector('.v-dialog.v-overlay--active')){frame.defaultView.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));return true}"
+                + "const back=frame?.querySelector('.ebq-caption button')||document.querySelector('.ebq-back');"
+                + "if(back){back.click();return true}"
+                + "if(location.hash!=='#add'){location.hash='add';return true}return false})()",
                 handled->{if("false".equals(handled))moveTaskToBack(true);});
         }else if(url!=null && url.startsWith(Site.ORIGIN+"/desktop")){
             web.evaluateJavascript("(()=>{if(document.querySelector('.v-dialog.v-overlay--active')){window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));return true}const a=document.querySelector('.ebq-back');if(a){a.click();return true}return false})()",

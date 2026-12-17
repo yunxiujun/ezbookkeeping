@@ -1,6 +1,7 @@
 <resources>
     <string name="app">快捷记账</string>
     <string name="quick">直接记账</string>
+    <color name="coin_blue">#008CFF</color>
     <style name="Light" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:statusBarColor">#FFFFFF</item>

@@ -1,7 +1,7 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.ebk.fastentry" android:versionCode="2" android:versionName="1.1.0">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.ebk.fastentry" android:versionCode="3" android:versionName="1.5.0">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
     <uses-permission android:name="android.permission.INTERNET"/>
-    <application android:theme="@style/Light" android:label="@string/app" android:icon="@drawable/book"
+    <application android:theme="@style/Light" android:label="@string/app" android:icon="@mipmap/book" android:roundIcon="@mipmap/book"
         android:allowBackup="false" android:networkSecurityConfig="@xml/network_security_config">
         <provider android:name=".CaptureProvider" android:authorities="app.ebk.fastentry.camera"
             android:exported="false" android:grantUriPermissions="true"/>

@@ -90,7 +90,7 @@ onUnmounted(() => {
                 <strong>快捷记账</strong
                 ><button aria-label="关闭" @click="about.close()"><X :size="20" /></button>
             </div>
-            <p>ezBookkeeping · 个人版 1.4.0</p>
+            <p>ezBookkeeping · 个人版 1.5.0</p>
             <p>西文与数字使用 Inter Variable，中文优先使用小米 MiSans。</p>
             <p>文字和必要的票据识别结果会发送给配置的 AI。原图仅保存在当前记账服务。</p>
             <a href="/quick/fonts/Inter-OFL.txt">Inter 字体许可</a>
