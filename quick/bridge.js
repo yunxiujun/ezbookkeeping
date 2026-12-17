@@ -1,7 +1,7 @@
 import { createApp, h, ref } from 'vue'
 import QuickNav from './QuickNav.vue'
 import DesktopMenu from './DesktopMenu.vue'
-import { panels } from './navigation'
+import { isPage } from './navigation'
 
 if (window.top === window) {
     if (window.chrome?.webview && location.hash.startsWith('#/transaction/list?pageType=0&dateType=7'))
@@ -44,7 +44,7 @@ if (window.top === window) {
         const target =
             sessionStorage.getItem('quick-target') ||
             (location.hash.split('?')[0] === '#/' ? 'home' : '')
-        if (panels.some(([id]) => id === target)) {
+        if (isPage(target)) {
             const blocked = [
                 ...document.querySelectorAll(
                     'dialog[open],.transaction-edit-amount,.v-dialog.v-overlay--active,[role="dialog"]',

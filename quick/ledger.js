@@ -1,5 +1,6 @@
 export const money = (cents) => (cents / 100).toFixed(2)
 export const date = (sec) => new Date((sec + 28800) * 1000).toISOString().slice(0, 10)
+export const mondayIndex = (day) => (new Date(day).getUTCDay() + 6) % 7
 export const monthName = (str) => str.slice(0, 4) + '年' + Number(str.slice(5, 7)) + '月'
 export function summary(rows) {
     const s = { income: 0, out: 0, refund: 0, pics: 0 }
@@ -15,23 +16,30 @@ export function summary(rows) {
     return s
 }
 export function filterRows(rows, f) {
-    const q = f.q.trim().toLowerCase()
+    const q = (f.q || '').normalize('NFKC').trim().toLowerCase()
+    const min = f.min === '' || f.min == null ? 0 : Math.round(Number(f.min) * 100)
+    const max = f.max === '' || f.max == null ? Infinity : Math.round(Number(f.max) * 100)
     return rows.filter(
         (r) =>
             (!f.from || r.day >= f.from) &&
             (!f.to || r.day <= f.to) &&
+            (f.weekday == null || mondayIndex(r.day) === f.weekday) &&
             (!f.cat || r.categoryId === f.cat || r.parentId === f.cat) &&
+            (!f.cats?.length || f.cats.includes(r.categoryId) || f.cats.includes(r.parentId)) &&
             (!f.kind ||
                 (f.kind === 'refund'
                     ? r.type === 3 && r.sourceAmount < 0
                     : r.type === Number(f.kind))) &&
             (!f.pic || r.pictures?.length) &&
             (!f.tag || r.tagIds?.includes(f.tag)) &&
-            (!f.min || Math.abs(r.sourceAmount) >= Math.round(Number(f.min) * 100)) &&
-            (!f.max || Math.abs(r.sourceAmount) <= Math.round(Number(f.max) * 100)) &&
+            (!f.tags?.length || f.tags.some((id) => r.tagIds?.includes(id))) &&
+            (!f.image || Boolean(r.pictures?.length) === (f.image === 'yes')) &&
+            Math.abs(r.sourceAmount) >= min &&
+            Math.abs(r.sourceAmount) <= max &&
             (!q ||
                 [r.parent, r.category, r.comment, r.tags, r.day, money(r.sourceAmount)]
                     .join(' ')
+                    .normalize('NFKC')
                     .toLowerCase()
                     .includes(q)),
     )

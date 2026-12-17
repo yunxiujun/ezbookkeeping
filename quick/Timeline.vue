@@ -20,7 +20,7 @@ import {
     ChevronDown,
 } from 'lucide-vue-next'
 import { money, monthName, byMonth } from './ledger'
-const props = defineProps({ rows: Array, reverse: Boolean })
+const props = defineProps({ rows: Array, reverse: Boolean, showAccount: Boolean })
 defineEmits(['detail', 'month'])
 const icons = {
     旅游: Plane,
@@ -75,7 +75,9 @@ const list = computed(() => {
                             }}{{ t.category }}</span
                         >
                         <small
-                            >{{ t.day }} <Image v-if="t.pictures?.length" :size="13" />
+                            >{{ t.day }}
+                            <span v-if="showAccount" class="tx-account">{{ t.accountName }}</span>
+                            <Image v-if="t.pictures?.length" :size="13" />
                             {{ t.comment || t.tags }}</small
                         >
                     </span>

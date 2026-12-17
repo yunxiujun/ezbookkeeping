@@ -79,6 +79,7 @@
     }
     .quick-pages button,
     .quick-pages .primary,
+    .quick-pages .primary:hover:not(:disabled),
     .quick-pages .primary[aria-current],
     .quick-pages button:hover:not(:disabled),
     .quick-pages button[aria-current] {

@@ -1,12 +1,12 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { ArrowLeft, ChevronDown, LayoutGrid } from 'lucide-vue-next'
-import { desktopTools, panels } from './navigation'
+import { desktopTools, routes, isPage } from './navigation'
 import Glyph from './Glyph.vue'
 const props = defineProps({ route: String })
 const menu = ref()
 const origin = new URLSearchParams(location.search).get('from')
-const back = panels.find(([id]) => id === origin) || panels[0]
+const back = routes.find(([id]) => id === origin) || routes[0]
 const current = computed(
     () =>
         desktopTools.find(([path]) => props.route.startsWith('#/' + path.split('/')[0] + '/')) || [
@@ -49,7 +49,7 @@ onUnmounted(() => {
             <a
                 v-for="[path, label, icon, name] in desktopTools"
                 :key="path"
-                :href="'#/' + path"
+                :href="isPage(path) ? '/quick/#' + path : '#/' + path"
                 :aria-current="current[0] === path ? 'page' : undefined"
                 @click="menu.open = false"
             >

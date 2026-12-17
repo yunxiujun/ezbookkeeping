@@ -207,7 +207,6 @@ aside button:hover {
 .identity,
 .totals button > span:last-child,
 .months button,
-.report > div:last-child span,
 .desc,
 .ring > div,
 .intro,
@@ -253,8 +252,7 @@ aside button:hover {
 .dashboard,
 .left,
 .right,
-.timeline,
-.results {
+.timeline {
     display: grid;
     align-items: start;
     gap: 11px;
@@ -289,15 +287,13 @@ aside button:hover {
     gap: 12px;
     padding: 13px clamp(10px, 1.4vw, 24px);
 }
-.totals b,
-.report b {
+.totals b {
     font-size: clamp(15px, 1.25vw, 20px);
     font-weight: 650;
     color: #161b23;
     line-height: 1.38;
 }
-.totals small,
-.report small {
+.totals small {
     font-size: 14px;
 }
 .badge {
@@ -425,7 +421,6 @@ aside button:hover {
 }
 .year,
 .monthTitle,
-.report > div,
 .detail > div {
     display: flex;
     align-items: center;
@@ -515,84 +510,6 @@ aside button:hover {
     justify-content: center;
     padding: 28px;
     color: var(--sub);
-}
-.results {
-    padding: 0 12px 20px;
-}
-.criteria {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    justify-items: center;
-    background: white;
-    margin: 0 -12px;
-    padding: 10px 0;
-}
-.criteria svg {
-    width: 14px;
-    height: 14px;
-}
-.criteria label > svg:first-child {
-    margin-right: 5px;
-}
-.query {
-    background: #eaecef;
-    padding: 1px 12px;
-    gap: 10px;
-    color: var(--sub);
-    border-radius: 7px;
-}
-.query input {
-    flex: 1;
-    color: var(--ink);
-    height: 35px;
-    outline: none;
-}
-.query:focus-within {
-    box-shadow: 0 0 0 1px #92bdfc;
-    background: #fff;
-}
-.query button {
-    width: 34px;
-    height: 34px;
-}
-.filters,
-.dates {
-    display: flex;
-    gap: 12px;
-    align-items: center;
-    justify-content: center;
-    flex-wrap: wrap;
-    padding: 12px;
-}
-.dates {
-    padding: 0;
-    gap: 7px;
-}
-.filters select,
-.filters input:not([type='checkbox']),
-.dates input {
-    padding: 7px 9px;
-    border: 1px solid #e3e8ed;
-    border-radius: 6px;
-    background: white;
-    font: inherit;
-}
-.filters input[type='number'] {
-    width: 105px;
-}
-.report > div:first-child {
-    padding: 11px 14px;
-    border-bottom: 1px solid var(--line);
-}
-.report > div:last-child {
-    display: grid;
-    grid-template-columns: repeat(6, 1fr);
-    gap: 14px;
-    padding: clamp(22px, 4vh, 45px) 8px;
-    text-align: center;
-}
-.report small {
-    margin-bottom: 2px;
 }
 .add {
     background: white;
@@ -918,9 +835,6 @@ dialog::backdrop {
     .back {
         margin: 0;
     }
-    .report > div:last-child {
-        grid-template-columns: repeat(3, 1fr);
-    }
 }
 @media (max-width: 720px) {
     :root {
@@ -935,27 +849,17 @@ dialog::backdrop {
         display: block;
         font-size: 15px;
     }
-    .dashboard,
-    .results {
+    .dashboard {
         padding: 8px;
-    }
-    .results {
-        gap: 8px;
-        padding-top: 0;
-    }
-    .criteria {
-        margin: 0 -8px;
     }
     .totals .badge {
         display: none;
     }
-    .totals b,
-    .report b {
+    .totals b {
         font-size: 14px;
         overflow-wrap: anywhere;
     }
-    .totals small,
-    .report small {
+    .totals small {
         font-size: 12px;
     }
     .months {
@@ -970,35 +874,15 @@ dialog::backdrop {
     .months b {
         font-size: 13px;
     }
-    .report > div:last-child {
-        padding: 16px 3px;
-    }
-    .report > div:first-child,
     .monthTitle,
     .tx {
         padding: 10px 9px;
     }
-    .monthTitle strong,
-    .report strong {
+    .monthTitle strong {
         font-size: 14px;
     }
     .monthTitle span {
         font-size: 12px;
-    }
-    .dates input {
-        padding: 6px 3px;
-        width: 118px;
-        font-size: 12px;
-    }
-    .filters {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-    }
-    .filters > * {
-        width: 100% !important;
-    }
-    .query input {
-        font-size: 16px;
     }
     .thread {
         padding: 16px 12px;
@@ -1165,9 +1049,7 @@ dialog::backdrop {
 }
 @media (max-width:720px) {
     .book-picker { max-width: 48vw }
-    .search .book-picker { max-width: calc(50vw - 95px) }
     .book-trigger { font-size: 14px; gap: 4px; padding-inline: 2px }
-    .search .book-trigger .ebq-icon { display: none }
     .write-options { gap: 6px; margin: -4px 0 6px; justify-content: space-between }
     .write-options .book-trigger { gap: 4px }
     .image-options button { padding: 6px 7px }
