@@ -1,0 +1,11 @@
+node_modules/
+dist/
+__pycache__/
+*.sqlite*
+*.private.*
+*.jks
+*.apk
+*.log
+public/fonts/MiSans-Regular.ttf
+android/out/
+.env*

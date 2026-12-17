@@ -1,0 +1,11 @@
+<resources>
+    <string name="app">快捷记账</string>
+    <string name="quick">直接记账</string>
+    <style name="Light" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:statusBarColor">#FFFFFF</item>
+        <item name="android:navigationBarColor">#FFFFFF</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:colorAccent">#2878ED</item>
+    </style>
+</resources>

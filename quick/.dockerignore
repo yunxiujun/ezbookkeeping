@@ -1,0 +1,9 @@
+**
+!server.py
+!rules.py
+!nginx.conf
+!start.sh
+!dist/
+!dist/**
+dist/fonts/MiSans-Regular.ttf
+!requirements.txt
