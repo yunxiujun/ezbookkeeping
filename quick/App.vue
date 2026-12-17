@@ -29,6 +29,7 @@ import {
     SquarePen,
 } from 'lucide-vue-next'
 import { currentToken, api, date, summary, money, filterRows, fetchLocal } from './ledger'
+import { desktopEntry, refreshLegacyEntries } from './entry'
 import Timeline from './Timeline.vue'
 import Composer from './Composer.vue'
 const panels = [
@@ -103,7 +104,7 @@ function go(p) {
 }
 function login() {
     sessionStorage.setItem('quick-target', page.value)
-    location.replace('/desktop#/')
+    location.replace(desktopEntry)
 }
 function retry() {
     if (ready.value) load()
@@ -130,7 +131,7 @@ function focusMonth(s) {
     window.scrollTo(0, 0)
 }
 function routeOriginal(p) {
-    location.href = '/desktop#/' + p
+    location.href = desktopEntry + p
 }
 let serial = 0
 async function load() {
@@ -193,6 +194,7 @@ function handleStorage(e) {
 onMounted(async () => {
     setPage()
     if (!currentToken()) return login()
+    void refreshLegacyEntries()
     window.addEventListener('storage', handleStorage)
     window.addEventListener('pageshow', (e) => {
         if (e.persisted) location.reload()

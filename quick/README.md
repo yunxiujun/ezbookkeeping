@@ -9,6 +9,8 @@
 - `/quick/#add` 按 Enter 发起单笔记账，Shift+Enter 换行。支持选择、粘贴、拖放 JPG、PNG、WebP、GIF，每次最多 3 张，每张最多 10 MiB。纯图片支持单张清晰的实付票据。输入金额后只附图，输入以“识图”开头可显式请求识图。发送后可立刻输入下一笔。更改账本只影响下一次发送，选择保存在当前用户的本机浏览器中。
 - `/desktop` 保留原版界面。入口脚本在已登录且解锁后接管顶部导航。还可从新主页侧栏进入原版的分类、资产、统计及手动记账。
 
+从官方版升级后，浏览器可能直接使用以前缓存的首页。如果仍停在旧首页，首次请直接访问 `/quick/#home` 或在原版首页强制刷新一次。1.0.2 登录后会在后台重新请求旧的两个入口，保留登录信息和账本偏好。网关会为原版桌面页返回包含导航脚本的完整 HTML。
+
 ## 部署结构
 
 保留原有数据库和官方应用服务。官方服务在 Compose 内的名称应为 `ezbookkeeping`，端口 8080。将原应用的宿主机端口映射移至 quick 服务，外部地址和官方 root_url 维持不变。quick 的 nginx 反向代理原网页、API、MCP 和附件。新增服务的本机进程只监听回环地址。建议在可信网络中使用，公网接入应先配置 HTTPS 等访问保护。
@@ -16,7 +18,7 @@
 ```yaml
 services:
   quick:
-    image: yunxiujun/ezbookkeeping-quick:1.0.1
+    image: yunxiujun/ezbookkeeping-quick:1.0.2
     restart: unless-stopped
     depends_on: [ezbookkeeping]
     ports: ["8080:8080"]
